@@ -8,85 +8,19 @@ import time
 
 app = Flask(__name__)
 
+
 UPLOAD_FOLDER = r"C:\malwareTraces\uploads"
-INFO_FOLDER = r"C:\malwareTraces\packet_info"
-MALWARE_INFO_CSV = r"C:\malwareTraces\malware_data.csv"
-CAPTURE_FILE = r"C:\malwareTraces\capture.pcap"
-RESULT_ZIP = r"C:\malwareTraces\result.zip"
+LAUNCHER_EXE = r"C:\malwareTraces\Launcher.exe"
+LOGS_FOLDER = r"C:\malwareTraces\Folder\"
 
-malware_analyzer_pid=0
 
-def create_malware_info_csv():
-    csv_fields = ["timestamp", "syscall", "srcIp", "dstIP", 
-                "protocol", "srcPort", "dstPort", "pid",
-                    "threadId", "ppid", "appName", "domainName" ]
-
-    combined_data = []
-    # Inserisco tutte le informazioni ottenute dalla DLL in unica lista
-    for filename in os.listdir(INFO_FOLDER):
-        if filename.endswith('.txt'):
-            file_path = os.path.join(INFO_FOLDER, filename)
-
-            with open(file_path, 'r') as file:
-                lines = file.readlines()
-                combined_data.extend(lines)
-
-    # Ordino le informazioni in base al timestamp
-    combined_data.sort(key=lambda csv_line: csv_line.strip().split(",")[0])
-
-    # Scrivo header e contenuto del CSV
-    with open(MALWARE_INFO_CSV, 'w') as out_file:
-        out_file.write(','.join(csv_fields) + '\n')
-        out_file.writelines(combined_data)
-
-    print(f'Concatenated data saved to {MALWARE_INFO_CSV}')
-    return
-
-'''
-Funzione che ferma il processo di cattura inviando il messaggio
-"STOP" al namedPipe server del processo
-Non serve - La lascio per debugging, ma cancellero' la funzione una volta finito
-'''
-def stop_capture():
-    pipe_name = r'\\.\pipe\captureProcessPipe'
-
-    try:
-        pipe_handle = win32file.CreateFile(
-            pipe_name,
-            win32file.GENERIC_READ | win32file.GENERIC_WRITE,
-            0, None,
-            win32file.OPEN_EXISTING,
-            0, None
-        )
-
-        win32file.WriteFile(pipe_handle, b"STOP")
-    except Exception as e:
-        print("Error:", e)
-    finally:
-        try:
-            win32file.CloseHandle(pipe_handle)
-        except NameError:
-            pass
-
-def is_pid_running(pid: int) -> bool:
-    try:
-        handle = win32api.OpenProcess(0x0001, False, pid)
-        if handle:
-            win32api.CloseHandle(handle)
-            return True
-        return False
-    except Exception as e:
-        print(f"Error checking PID: {str(e)}")
-        return False
-
-'''
-Endpoint per far scaricare al server un file da un URL
-Il file verra' chiamato con il nome presente nell'URL
-Se l'URL e' "https://example.com/folder/file.exe", il file sara' chiamato "file.exe"
-Es: curl -i -XPOST --data 'url=https://example.com/file.exe' http://192.168.122.189:5000/download
-'''
-@app.route('/download', methods=['POST'])
+@app.route('/download-program', methods=['POST'])
 def download():
+    """
+    Make the server to download file and save it in UPLOAD_FOLDER
+    If URL is "https://example.com/folder/file.exe", file will be named "file.exe"
+    Es: curl -i -XPOST --data 'url=https://malware.com/file.exe' http:/server.ip/download-program
+    """
     url = request.form.get('url')
     filename = url.split("/")[-1]
     response = requests.get(url)
@@ -95,15 +29,18 @@ def download():
 
     with open(file_path, 'wb') as file:
         file.write(response.content)
-    return "File downloaded successfully."
+    #return "File downloaded successfully."
+    return filename, 200
 
-'''
-Endpoint che permette all'utente di caricare un file nel server
-E' necessario eseguire una POST contenente il campo 'file'
-Es: curl -X POST -F "file=@/home/user/files/infiniteNetworkRequests.exe" http://server.ip/upload
-'''
-@app.route('/upload', methods=['POST'])
+
+
+@app.route('/upload-program', methods=['POST'])
 def upload():
+    """
+    Upload a file to the server.
+    File is attached in the 'file' parameter of the POST.
+    Es: curl -X POST -F "file=@/home/user/files/infiniteNetworkRequests.exe" http://server.ip/upload-program
+    """
     if 'file' not in request.files:
         return "No file part", 404
 
@@ -114,83 +51,70 @@ def upload():
     filename = file.filename
     file.save(os.path.join(UPLOAD_FOLDER, filename))
 
-    return "File uploaded successfully.", 200
+    #return "File uploaded successfully.", 200
+    return filename, 200
 
-'''
-Endpoint che fa iniziare il processo di cattura
-E' necessario effettuare una HTTP POST contentente i campi:
-1. 'command' - Obbligatorio - Path del binario da analizzare
-2. 'args' - Facoltativo - Argomenti da passare al binario
-Se viene inviato solo il nome del binario, il server lo cerca nella cartella di upload, altrimenti ipotizzo sia stato passato un path assoluto
-curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "infiniteNetworkRequests.exe", "args" : ""}' http://192.168.122.189:5000/start
-curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 192.168.122.1"}' http://192.168.122.189:5000/start
-'''
+
 @app.route('/start', methods=['POST'])
 def start():
-    global malware_analyzer_pid
+    '''
+    Load the driver and run the malware
 
-    #python_exe = r"C:\Users\user\AppData\Local\Microsoft\WindowsApps\python3.11.exe"
-    python_exe = r"C:\Python312\python.exe"
-    capture_script = r"C:\malwareTraces\capture.py"
-    capture_process = subprocess.Popen([python_exe, capture_script])
-
-    injector_exe = r"C:\malwareTraces\MalwareTracesInjector.exe"
+    Two params:
+    1. 'program_name' - Mandatory - Binary path
+    2. 'args' - Optional - Binary args
+    curl -i -H "Content-Type: application/json" -XPOST --data '{"program_name" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 192.168.122.1"}' http://server.ip/start
+    '''
+    #- sc start TraceDriver  #amm
+    #- Launcher -1 <PATH> 
     data = request.get_json(force=True)
-    command = data.get('command', '')
+    command = data.get('program_name', '')
     args = data.get('args', '')
 
-    full_command = []
-    full_command.append(injector_exe)
+    # launch the driver as administrator
+    # sc start TraceDriver
+    starting_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'TraceDriver'])
 
-    # Controllo se il comando e' nella cartella di upload
-    uploaded_files = os.listdir(UPLOAD_FOLDER)
-    if command in uploaded_files:
-        full_command.append(os.path.join(UPLOAD_FOLDER, command))
-    else:
-        full_command.append(command)
+    # launch  Launcher -1 malware.exe
 
-    full_command.append(args)
-    #print(full_command)
-    time.sleep(2)
-    
-    injector_process = subprocess.Popen(full_command)
-    malware_analyzer_pid = injector_process.pid
-    
-    return "Starting Malware Analyzer", 200, {'content-type': 'text/html'}
+    launcher_process = subprocess.Popen([LAUNCHER_EXE, command, -1, args])
+    launcher_pid = launcher_process.pid
+    return f"Launching {command} with pid {launcher_pid}", 200
 
-# Da aggiustare. Ci sono molti casi in cui l'endpoint potrebbe restituire
-# un'informazione sbagliata
-@app.route('/check', methods=['GET'])
-def check():
-    global malware_analyzer_pid
-    if is_pid_running(malware_analyzer_pid):
-        return "Program is running", 200, {'Content-Type': 'text/html'}
-    return "Program is NOT running", 404, {'Content-Type': 'text/html'}
+@app.route('/stop', methods=['POST'])
+def stop():
+    '''
+    Stop the driver. This will generate the log.
+    curl -i -H "Content-Type: application/json" -XPOST ' http://server.ip/stop
+    '''
 
-# Quando una richiesta arriva a questo endpoint, il server produce
-# uno zip contentente i file del risultato e lo invia all'utente
-@app.route('/result', methods=['GET'])
+    # sc stop TraceDriver  # as adm
+    starting_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
+
+    return f"Driver stopped", 200
+
+@app.route('/get-logs', methods=['GET'])
 def result():
-    stop_capture()
-    create_malware_info_csv()
+    """
+    Collect the log.
+    curl -i -H "Content-Type: application/json" -XPOST ' http://server.ip/get-logs
+    """
 
-    # Creo lo zip dei file da restituire
+    logfile = LOGS_FOLDER + 'logs.txt'
+    compresed_logfile = LOGS_FOLDER + 'logs.zip'
     try:
-        files_to_zip = [MALWARE_INFO_CSV, CAPTURE_FILE]
-        with zipfile.ZipFile(RESULT_ZIP, 'w') as zipf:
+        files_to_zip = [logfile, ]
+        with zipfile.ZipFile(compresed_logfile, 'w') as zipf:
             for file_path in files_to_zip:
                 zipf.write(file_path)
     except:
         return "Error in result processing.", 404, {'Content-Type': 'text/html'}
 
-    # Invio lo zip all'utente
-    return send_file(RESULT_ZIP, as_attachment=True)
+    return send_file(compresed_logfile, as_attachment=True)
+
 
 if __name__ == '__main__':
     #  Controllo, ed eventualmente creo, le cartelle necessarie
-    if not os.path.exists(INFO_FOLDER):
-        os.makedirs(INFO_FOLDER)
-    if not os.path.exists(UPLOAD_FOLDER):
-        os.makedirs(UPLOAD_FOLDER)
-
+    assert(os.path.exists(UPLOAD_FOLDER))
+    assert(os.path.exists(LOGS_FOLDER))
     app.run(host='0.0.0.0', port=5000)

@@ -2,7 +2,7 @@
 The code still needs cleaning and more implementation
 
 # MalwareTracesPythonServer
-Python server that manages the analysis of network requests made by a specified program using [MalwareTracesDll](https://github.com/d3af90d/MalwareTracesDll) and [MalwareTracesInjector](https://github.com/d3af90d/MalwareTracesInjector)
+Python server that manages the analysis of network requests made by a specified program 
 
 ## Usage
 The files in this repository must be placed in the folder `C:\malwareTraces\`
@@ -16,7 +16,7 @@ All the binaries required by the server are already compiled.
 
 ## API Endpoints
 
-- `/upload` - POST
+- `/upload-program` - POST
 
 Upload an executable with a POST request.
 
@@ -24,7 +24,7 @@ Upload an executable with a POST request.
 curl -X POST -F "file=@/home/user/program.exe" http://pyserver.ip/upload
 ```
 
-- `/download` - POST
+- `/download-program` - POST
 
 Make the server download an executable from a web server.
 
@@ -36,31 +36,27 @@ curl -i -XPOST --data 'url=https://example.com/program.exe' https://pyserver.ip/
 
 Start the analysis process.
 
-If you specify only a filename, the program to analyze is searched in the `\uploads` folder.
+Accept as parameter the `program_name` and the `arguments` (optional).
 
-The folder contains files uploaded by the user with the `\upload` and `\download` APIs.
-
-```bash
-curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "program.exe", "args" : ""}' http://pyserver.ip/start
-```
-
-If a full path is specified, any system program can be analyzed.
 
 ```bash
 curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/start
 ```
 
-- `/check` - GET
+- `/stop` - POST JSON
 
-Check if the analysis process is running. The server answers `200` if it's running, `404` otherwise.
+Stop the analysis process.
+
+
 
 ```bash
-curl -i -XGET 'http://pyserver.ip/check'
+curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/start
 ```
 
-- `/result` - GET
 
-Get a `result.zip` containing the network capture PCAP and a CSV with the informations of the specified program network requets.
+- `/get-logs` - GET
+
+Get a `logs.zip` containing the log in CSV format.
 
 ```bash
 curl -XGET 'http://pyserver.ip/result' > result.zip
