@@ -91,7 +91,7 @@ def start():
 def stop():
     '''
     Stop the driver. This will generate the log.
-    curl -i -H "Content-Type: application/json" -XPOST ' http://server.ip/stop
+   curl -i -H "Content-Type: application/json" -XPOST --data '' http://pyserver.ip/stop
     '''
 
     # sc stop TraceDriver  # as adm

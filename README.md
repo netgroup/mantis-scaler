@@ -50,7 +50,7 @@ Stop the analysis process.
 
 
 ```bash
-curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/stop
+curl -i -H "Content-Type: application/json" -XPOST --data '' http://pyserver.ip/stop
 ```
 
 
