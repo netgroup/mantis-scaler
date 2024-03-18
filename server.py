@@ -11,7 +11,7 @@ app = Flask(__name__)
 
 UPLOAD_FOLDER = r"C:\malwareTraces\uploads"
 LAUNCHER_EXE = r"C:\malwareTraces\Launcher.exe"
-LOGS_FOLDER = r"C:\malwareTraces\Folder\"
+LOGS_FOLDER = r"C:\malwareTraces\logs"
 
 
 @app.route('/download-program', methods=['POST'])
@@ -29,7 +29,7 @@ def download():
 
     with open(file_path, 'wb') as file:
         file.write(response.content)
-    #return "File downloaded successfully."
+    print("File downloaded successfully")
     return filename, 200
 
 
@@ -51,7 +51,7 @@ def upload():
     filename = file.filename
     file.save(os.path.join(UPLOAD_FOLDER, filename))
 
-    #return "File uploaded successfully.", 200
+    print("File uploaded successfully")
     return filename, 200
 
 
@@ -63,23 +63,26 @@ def start():
     Two params:
     1. 'program_name' - Mandatory - Binary path
     2. 'args' - Optional - Binary args
-    curl -i -H "Content-Type: application/json" -XPOST --data '{"program_name" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 192.168.122.1"}' http://server.ip/start
+    curl -i -H "Content-Type: application/json" -XPOST --data '{"program" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 192.168.122.1"}' http://server.ip/start
     '''
     #- sc start TraceDriver  #amm
     #- Launcher -1 <PATH> 
     data = request.get_json(force=True)
-    command = data.get('program_name', '')
-    args = data.get('args', '')
+    command = data.get('program', '')
+    args = data.get('args', '').split(' ')
 
+    #print(f"calling start with command {command} and args {args}")
     # launch the driver as administrator
     # sc start TraceDriver
-    starting_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'TraceDriver'])
+    #starting_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'TraceDriver'])
+    starting_driver = subprocess.Popen(['sc', 'start', 'TraceDriver'])
+    print("Driver started")
 
     # launch  Launcher -1 malware.exe
+    launcher_process = subprocess.Popen([LAUNCHER_EXE, command, '-1'] + args)
+    print("Program launched: " + str([LAUNCHER_EXE, command, '-1'] + args))
 
-    launcher_process = subprocess.Popen([LAUNCHER_EXE, command, -1, args])
-    launcher_pid = launcher_process.pid
-    return f"Launching {command} with pid {launcher_pid}", 200
+    return f"Launching {command} with pid {launcher_process.pid}", 200
 
 @app.route('/stop', methods=['POST'])
 def stop():
@@ -89,7 +92,9 @@ def stop():
     '''
 
     # sc stop TraceDriver  # as adm
-    starting_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
+    stopping_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
+    stopping_driver = subprocess.Popen(['sc', 'stop', 'TraceDriver'])
+    print("Driver stopped")
 
     return f"Driver stopped", 200
 
@@ -110,11 +115,13 @@ def result():
     except:
         return "Error in result processing.", 404, {'Content-Type': 'text/html'}
 
+    print("logs compressed, sending to server...")
     return send_file(compresed_logfile, as_attachment=True)
 
 
 if __name__ == '__main__':
-    #  Controllo, ed eventualmente creo, le cartelle necessarie
+    # Create these folders
     assert(os.path.exists(UPLOAD_FOLDER))
     assert(os.path.exists(LOGS_FOLDER))
+    assert(os.path.isfile(LAUNCHER_EXE))
     app.run(host='0.0.0.0', port=5000)

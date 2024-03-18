@@ -21,7 +21,7 @@ All the binaries required by the server are already compiled.
 Upload an executable with a POST request.
 
 ```bash
-curl -X POST -F "file=@/home/user/program.exe" http://pyserver.ip/upload
+curl -X POST -F "file=@/home/user/program.exe" http://pyserver.ip/upload-program
 ```
 
 - `/download-program` - POST
@@ -29,7 +29,7 @@ curl -X POST -F "file=@/home/user/program.exe" http://pyserver.ip/upload
 Make the server download an executable from a web server.
 
 ```bash
-curl -i -XPOST --data 'url=https://example.com/program.exe' https://pyserver.ip/download
+curl -i -XPOST --data 'url=https://example.com/program.exe' https://pyserver.ip/download-program
 ```
 
 - `/start` - POST JSON
@@ -40,7 +40,7 @@ Accept as parameter the `program_name` and the `arguments` (optional).
 
 
 ```bash
-curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/start
+curl -i -H "Content-Type: application/json" -XPOST --data '{"program" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/start
 ```
 
 - `/stop` - POST JSON
@@ -50,7 +50,7 @@ Stop the analysis process.
 
 
 ```bash
-curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/start
+curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 google.com"}' http://pyserver.ip/stop
 ```
 
 
@@ -59,7 +59,7 @@ curl -i -H "Content-Type: application/json" -XPOST --data '{"command" : "C:/Wind
 Get a `logs.zip` containing the log in CSV format.
 
 ```bash
-curl -XGET 'http://pyserver.ip/result' > result.zip
+curl -XGET 'http://pyserver.ip/get-logs' > result.zip
 ```
 
 
