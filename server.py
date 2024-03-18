@@ -71,6 +71,9 @@ def start():
     command = data.get('program', '')
     args = data.get('args', '').split(' ')
 
+    if not os.path.isfile(command):
+        return f"{command} not exists", 404
+
     #print(f"calling start with command {command} and args {args}")
     # launch the driver as administrator
     # sc start TraceDriver
@@ -92,7 +95,7 @@ def stop():
     '''
 
     # sc stop TraceDriver  # as adm
-    stopping_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
+    #stopping_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
     stopping_driver = subprocess.Popen(['sc', 'stop', 'TraceDriver'])
     print("Driver stopped")
 
@@ -105,14 +108,15 @@ def result():
     curl -i -H "Content-Type: application/json" -XPOST ' http://server.ip/get-logs
     """
 
-    logfile = LOGS_FOLDER + 'logs.txt'
-    compresed_logfile = LOGS_FOLDER + 'logs.zip'
+    logfile = os.path.join(LOGS_FOLDER , 'logs.txt')
+    compresed_logfile = os.path.join(LOGS_FOLDER, 'logs.zip')
     try:
         files_to_zip = [logfile, ]
         with zipfile.ZipFile(compresed_logfile, 'w') as zipf:
             for file_path in files_to_zip:
                 zipf.write(file_path)
-    except:
+    except Exception as e:
+        print(e)
         return "Error in result processing.", 404, {'Content-Type': 'text/html'}
 
     print("logs compressed, sending to server...")
@@ -124,4 +128,5 @@ if __name__ == '__main__':
     assert(os.path.exists(UPLOAD_FOLDER))
     assert(os.path.exists(LOGS_FOLDER))
     assert(os.path.isfile(LAUNCHER_EXE))
+    print("---> You need to run this program as administrator <---")
     app.run(host='0.0.0.0', port=5000)
