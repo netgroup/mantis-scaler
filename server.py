@@ -10,8 +10,9 @@ app = Flask(__name__)
 
 
 UPLOAD_FOLDER = r"C:\malwareTraces\uploads"
-LAUNCHER_EXE = r"C:\malwareTraces\Launcher.exe"
-LOGS_FOLDER = r"C:\malwareTraces\logs"
+LAUNCHER_EXE = r"C:\Users\bruno\Desktop\Driver\Launcher.exe"
+TESTINGCLIENT_EXE = r"C:\Users\bruno\Desktop\Driver\TestingClient.exe"
+LOGS_FOLDER = r"C:\malwareTraces"
 
 
 @app.route('/download-program', methods=['POST'])
@@ -77,13 +78,13 @@ def start():
     #print(f"calling start with command {command} and args {args}")
     # launch the driver as administrator
     # sc start TraceDriver
-    #starting_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'TraceDriver'])
-    starting_driver = subprocess.Popen(['sc', 'start', 'TraceDriver'])
+    #starting_driver = subprocess.run(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'TraceDriver'])
+    starting_driver = subprocess.run(['sc', 'start', 'TraceDriver'])
     print("Driver started")
 
     # launch  Launcher -1 malware.exe
-    launcher_process = subprocess.Popen([LAUNCHER_EXE, command, '-1'] + args)
-    print("Program launched: " + str([LAUNCHER_EXE, command, '-1'] + args))
+    launcher_process = subprocess.Popen([LAUNCHER_EXE, '-1', command] + args)
+    print("Program launched: " + str([LAUNCHER_EXE, '-1', command] + args))
 
     return f"Launching {command} with pid {launcher_process.pid}", 200
 
@@ -94,9 +95,13 @@ def stop():
    curl -i -H "Content-Type: application/json" -XPOST --data '' http://pyserver.ip/stop
     '''
 
+    # stop process monitor
+    stop_process = subprocess.run([TESTINGCLIENT_EXE, 'stop'] )
+    print("Program launched: " + str([TESTINGCLIENT_EXE, 'stop']))
+
     # sc stop TraceDriver  # as adm
-    #stopping_driver = subprocess.Popen(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
-    stopping_driver = subprocess.Popen(['sc', 'stop', 'TraceDriver'])
+    #stopping_driver = subprocess.run(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
+    stopping_driver = subprocess.run(['sc', 'stop', 'TraceDriver'])
     print("Driver stopped")
 
     return f"Driver stopped", 200
