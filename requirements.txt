@@ -2,3 +2,4 @@ pyshark
 flask
 requests
 pywin32
+pyvmomi==8.0.2.0.1
