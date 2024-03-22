@@ -1,6 +1,0 @@
-*
-MalwareTracesInjector.exe
-!.gitignore
-!server.py
-!capture.py
-!requirements.txt
