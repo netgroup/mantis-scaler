@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 import requests
 import os
+import time
 
 TARGET_IP_ADDRESS = "10.0.254.33"
 TARGET_PORT = 5000
@@ -15,6 +16,8 @@ class Client:
             self.TARGET_PORT = port
         else:
             self.TARGET_PORT = 5000
+        if not os.path.exists(LOGS_DIR): 
+            os.makedirs(LOGS_DIR) 
 
     def download_program(self, program_url):
         """
@@ -79,11 +82,15 @@ class Client:
 
 def main():
     c = Client("10.0.254.33")
-    #c.start_program("C:/Windows/System32/ping.exe", "google.com")
-    #c.stop_program()
-    #c.get_results("testlog")
-    c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
+    #c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
     #c.upload_program('README.md')
+    #c.start_program("C:/Windows/System32/ping.exe", "google.com")
+    c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
+    time.sleep(3)
+    c.stop_program()
+    time.sleep(3)
+    c.get_results("testwget")
+    
 
 
 if __name__ == '__main__':
