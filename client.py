@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+from scapy.all import *
 import requests
 import os
 import time
@@ -6,19 +7,34 @@ import time
 TARGET_IP_ADDRESS = "192.168.1.50"
 TARGET_PORT = 5000
 LOGS_DIR = "logs"
-LOGS_FILE = "trace1"
+TARGET_MAC_ADDRESS = "00:50:56:8c:8a:4a"
+INTERFACE = "ens35"
+
 
 
 
 class Client:
-    def __init__(self, ip=None, port=None):
+    def __init__(self, ip=None, port=TARGET_PORT, trace_name="foo"):
         self.TARGET_IP_ADDRESS = ip 
-        if port:
-            self.TARGET_PORT = port
-        else:
-            self.TARGET_PORT = TARGET_PORT
-        if not os.path.exists(LOGS_DIR): 
-            os.makedirs(LOGS_DIR) 
+        self.TARGET_PORT = port
+
+        self.trace_name = trace_name
+        self.trace_path = os.path.join(LOGS_DIR, trace_name)
+        os.makedirs(self.trace_path, exist_ok=True)
+
+    def start_capture(self):
+        self.sniffer = AsyncSniffer(iface=INTERFACE, filter=f"ether host {TARGET_MAC_ADDRESS} ")
+        self.sniffer.start()
+        print("Capture in progress")
+
+    def stop_capture(self):
+        result = self.sniffer.stop()
+        filename = f"{self.trace_name}.pcap"
+        filepath = os.path.join(self.trace_path, filename) 
+        print(f"writing packets in {filepath}...")
+        wrpcap(filepath, result)
+        print("Done.")
+
 
     def download_program(self, program_url):
         """
@@ -69,7 +85,7 @@ class Client:
         r = requests.post(url, json = '')
         print(r.text)
 
-    def get_results(self, filename):
+    def get_results(self):
         """
         Fetch the log in 'filename'
 
@@ -77,24 +93,28 @@ class Client:
         """
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/get-logs"
         r = requests.get(url)
-        open(f'{LOGS_DIR}/{filename}.zip', 'wb').write(r.content)
+        filename = f"{self.trace_name}.zip"
+        filepath = os.path.join(self.trace_path, filename) 
+        open(filepath, 'wb').write(r.content)
 
 
 
 def main():
-    c = Client(TARGET_IP_ADDRESS)
-    c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
+    c = Client(TARGET_IP_ADDRESS, trace_name="prova_lorenzo")
+    #c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
     #c.upload_program('README.md')
-    time.sleep(5)
-    c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
-    time.sleep(7)
-    c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
-    time.sleep(5)
-    c.start_program("C:/Windows/System32/ping.exe", "google.com")
-    time.sleep(7)
+    #time.sleep(5)
+    #c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
+    #time.sleep(7)
+    #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
+    #time.sleep(5)
+    c.start_capture()
+    c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
+    time.sleep(15)
     c.stop_program()
     time.sleep(3)
-    c.get_results(LOGS_FILE)
+    c.get_results()
+    c.stop_capture()
     
 
 
