@@ -3,27 +3,31 @@ from scapy.all import *
 import requests
 import os
 import time
+import json
 
 TARGET_IP_ADDRESS = "192.168.1.50"
 TARGET_PORT = 5000
 LOGS_DIR = "logs"
 TARGET_MAC_ADDRESS = "00:50:56:8c:8a:4a"
 INTERFACE = "ens35"
+ROUTER_IP_ADDRESS = "192.168.1.1"
+ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
 
 
 
 
 class Client:
-    def __init__(self, ip=None, port=TARGET_PORT, trace_name="foo"):
+    def __init__(self, ip=None, port=TARGET_PORT, mac_address=TARGET_MAC_ADDRESS, trace_name="foo"):
         self.TARGET_IP_ADDRESS = ip 
         self.TARGET_PORT = port
+        self.TARGET_MAC_ADDRESS = mac_address
 
         self.trace_name = trace_name
         self.trace_path = os.path.join(LOGS_DIR, trace_name)
         os.makedirs(self.trace_path, exist_ok=True)
 
     def start_capture(self):
-        self.sniffer = AsyncSniffer(iface=INTERFACE, filter=f"ether host {TARGET_MAC_ADDRESS} ")
+        self.sniffer = AsyncSniffer(iface=INTERFACE, filter=f"ether host {self.TARGET_MAC_ADDRESS} ")
         self.sniffer.start()
         print("Capture in progress")
 
@@ -97,6 +101,22 @@ class Client:
         filepath = os.path.join(self.trace_path, filename) 
         open(filepath, 'wb').write(r.content)
 
+    def write_meta(self):
+        """
+        Write a metafile with some details about the capture
+        """
+        filename = f"{self.trace_name}_meta.json"
+        filepath = os.path.join(self.trace_path, filename) 
+        data = {
+            'target_mac_address': self.TARGET_MAC_ADDRESS,
+            'target_ip_address': self.TARGET_IP_ADDRESS,
+            'gateway_mac_address': ROUTER_MAC_ADDRESS,
+            'gateway_ip_address': ROUTER_IP_ADDRESS,
+        }
+        with open(filepath, 'w') as f:
+            json.dump(data, f, indent=4)
+        print(f"Metadata written on {filepath}")
+
 
 
 def main():
@@ -108,13 +128,15 @@ def main():
     #time.sleep(7)
     #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
     #time.sleep(5)
-    c.start_capture()
-    c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
-    time.sleep(15)
-    c.stop_program()
-    time.sleep(3)
-    c.get_results()
-    c.stop_capture()
+
+    #c.start_capture()
+    #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
+    #time.sleep(15)
+    #c.stop_program()
+    #time.sleep(3)
+    #c.get_results()
+    #c.stop_capture()
+    c.write_meta()
     
 
 
