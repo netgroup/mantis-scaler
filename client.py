@@ -4,6 +4,9 @@ import requests
 import os
 import time
 import json
+from zipfile import ZipFile
+
+from pcap_parser import parse_pcap
 
 TARGET_IP_ADDRESS = "192.168.1.50"
 TARGET_PORT = 5000
@@ -34,7 +37,8 @@ class Client:
     def stop_capture(self):
         result = self.sniffer.stop()
         filename = f"{self.trace_name}.pcap"
-        filepath = os.path.join(self.trace_path, filename) 
+        filepath = os.path.join(self.trace_path, filename)
+        self.capture_file =  filepath
         print(f"writing packets in {filepath}...")
         wrpcap(filepath, result)
         print("Done.")
@@ -100,6 +104,18 @@ class Client:
         filename = f"{self.trace_name}.zip"
         filepath = os.path.join(self.trace_path, filename) 
         open(filepath, 'wb').write(r.content)
+        # unzip 
+        with ZipFile(filepath, 'r') as zip: 
+            # printing all the contents of the zip file 
+            # zip.printdir() 
+            # extracting files right inside the folder
+            for zip_info in zip.infolist():
+                if zip_info.is_dir():
+                    continue
+                zip_info.filename = os.path.basename(zip_info.filename)
+                zip.extract(zip_info, self.trace_path)
+            print('Done!')
+        self.log_file = os.path.join(self.trace_path, "logs.txt")
 
     def write_meta(self):
         """
@@ -120,7 +136,8 @@ class Client:
 
 
 def main():
-    c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
+    #c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
+    c = Client(TARGET_IP_ADDRESS, trace_name="prova_lorenzo3")
     #c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
     #c.upload_program('README.md')
     #time.sleep(5)
@@ -137,7 +154,11 @@ def main():
     c.get_results()
     c.stop_capture()
     c.write_meta()
+
     
+    cleaned_pcap = os.path.join(c.trace_path, "clean.pcap")
+    print(f"generating cleaning pcap in {cleaned_pcap}")
+    parse_pcap(c.log_file, c.capture_file, cleaned_pcap)
 
 
 if __name__ == '__main__':
