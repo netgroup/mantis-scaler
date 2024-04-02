@@ -120,7 +120,7 @@ class Client:
 
 
 def main():
-    c = Client(TARGET_IP_ADDRESS, trace_name="prova_lorenzo")
+    c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
     #c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
     #c.upload_program('README.md')
     #time.sleep(5)
@@ -129,13 +129,13 @@ def main():
     #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
     #time.sleep(5)
 
-    #c.start_capture()
-    #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
-    #time.sleep(15)
-    #c.stop_program()
-    #time.sleep(3)
-    #c.get_results()
-    #c.stop_capture()
+    c.start_capture()
+    c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
+    time.sleep(15)
+    c.stop_program()
+    time.sleep(3)
+    c.get_results()
+    c.stop_capture()
     c.write_meta()
     
 
