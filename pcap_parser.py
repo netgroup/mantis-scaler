@@ -165,8 +165,6 @@ def compare_tcp_conn(pkt, conn):
     if IP in pkt:
         sadd = pkt[IP].src
         dadd = pkt[IP].dst
-    elif IP6 in pkt:
-        return False
     else:
         return False
     if TCP in pkt:
