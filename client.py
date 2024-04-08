@@ -4,9 +4,19 @@ import requests
 import os
 import time
 import json
+from dotenv import load_dotenv
 from zipfile import ZipFile
 
+from revert_vm import revert_to_current_snapshot
 from pcap_parser import parse_pcap
+
+load_dotenv()  # take environment variables from .env.
+
+VSPHERE_HOST = "pluto.mrt.red"
+VM_NAME = "Windows 11 22H2"
+#create a .env with
+#USERNAME="foo"
+#PASSWORD="foo"
 
 TARGET_IP_ADDRESS = "192.168.1.50"
 TARGET_PORT = 5000
@@ -137,9 +147,11 @@ class Client:
 
 def main():
     #c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
-    c = Client(TARGET_IP_ADDRESS, trace_name="prova_lorenzo3")
+    c = Client(TARGET_IP_ADDRESS, trace_name="avemaria_61a")
     #c.download_program('https://file-examples.com/storage/fe43b0d1bd65f9764f32c66/2017/11/file_example_MP3_700KB.mp3')
-    #c.upload_program('README.md')
+    # li scarichiamo da:
+    # https://bazaar.abuse.ch/browse/tag/RAT/
+    c.upload_program('../malwares/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe')
     #time.sleep(5)
     #c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
     #time.sleep(7)
@@ -147,10 +159,12 @@ def main():
     #time.sleep(5)
 
     c.start_capture()
-    c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
-    time.sleep(15)
+    #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
+
+    c.start_program("C:/MalwareTraces/uploads/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe", "")
+    time.sleep(30)
     c.stop_program()
-    time.sleep(3)
+    #time.sleep(3)
     c.get_results()
     c.stop_capture()
     c.write_meta()
@@ -160,6 +174,11 @@ def main():
     print(f"generating cleaning pcap in {cleaned_pcap}")
     parse_pcap(c.log_file, c.capture_file, cleaned_pcap)
 
+    # reverting the VM
+    revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+
 
 if __name__ == '__main__':
+    if os.geteuid() != 0:
+        exit("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
     main()

@@ -72,6 +72,9 @@ def start():
     command = data.get('program', '')
     args = data.get('args', '').split(' ')
 
+    os.system('w32tm /resync /force')
+    print("Synch with NTP")
+
     if not os.path.isfile(command):
         return f"{command} not exists", 404
 
@@ -133,5 +136,7 @@ if __name__ == '__main__':
     assert(os.path.exists(UPLOAD_FOLDER))
     assert(os.path.exists(LOGS_FOLDER))
     assert(os.path.isfile(LAUNCHER_EXE))
+    os.system('w32tm /config /manualpeerlist:"192.168.1.1" /syncfromflags:manual /update')
+    os.system('net start w32time')
     print("---> You need to run this program as administrator <---")
     app.run(host='0.0.0.0', port=5000)
