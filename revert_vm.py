@@ -2,8 +2,10 @@ from pyVim.connect import SmartConnect, Disconnect
 from pyVmomi import vim, vmodl
 from pyVim.task import WaitForTasks
 import sys
+import logging
 
 import argparse
+log = logging.getLogger()
 
 def list_snapshots_recursively(snapshots):
     snapshot_data = []
@@ -51,7 +53,7 @@ def get_vm_by_name(service_instance, vm_name):
     for vm in vmList:
         if vm.name == vm_name:
             return vm
-    print("No VM found called {vm_name}")
+    log.error("No VM found called {vm_name}")
     sys.exit()
 
 #def revert_to_snap(service_instance, vm, snapshot_name):
@@ -66,11 +68,11 @@ def get_vm_by_name(service_instance, vm_name):
 #    WaitForTasks(task, service_instance)
 
 def revert_to_snap(service_instance, snapshot):
-    print(f"Revering to {snapshot.name}...")
+    log.info(f"Revering to {snapshot.name}...")
     snap_obj = snapshot.snapshot
     task = [snap_obj.RevertToSnapshot_Task()]
     WaitForTasks(task, service_instance)
-    print("Done.")
+    log.info("Done.")
 
 def get_current_snapshot(service_instance, vm):
     current_snapref = vm.snapshot.currentSnapshot
@@ -82,8 +84,7 @@ def get_current_snapshot(service_instance, vm):
                             current_snap_obj[0].description,
                             current_snap_obj[0].createTime,
                             current_snap_obj[0].state)
-    print("Virtual machine %s current snapshot is:" % vm.name)
-    print(current_snapshot)
+    log.info(f"Virtual machine %s current snapshot is: {current_snap_obj[0].name}")
     return current_snap_obj
 
 
@@ -147,10 +148,10 @@ def revert_to_current_snapshot(host, user, password, port, vm_name):
 
 
         if not service_instance:
-            print("Could not connect to the specified host using specified "
+            log.error("Could not connect to the specified host using specified "
                   "username and password")
             return -1
-        print("Connected to", service_instance)
+        log.info(f"Connected to {service_instance}")
 
         # get vm
         vm = get_vm_by_name(service_instance, vm_name)
@@ -165,15 +166,15 @@ def revert_to_current_snapshot(host, user, password, port, vm_name):
                                 current_snap_obj[0].description,
                                 current_snap_obj[0].createTime,
                                 current_snap_obj[0].state)
-        print("Virtual machine %s current snapshot is:" % vm.name)
-        print(current_snapshot)
+        log.info(f"Virtual machine current snapshot is {current_snap_obj[0].name}")
+        #print(current_snapshot)
 
         #revert to the current snapshot
         revert_to_snap(service_instance, current_snap_obj[0])
 
         Disconnect(service_instance)
     except vmodl.MethodFault as error:
-        print("Caught vmodl fault : " + e.msg)
+        log.error("Caught vmodl fault : " + e.msg)
         return -1
 
     return 0
@@ -197,24 +198,24 @@ def main():
 
 
         if not service_instance:
-            print("Could not connect to the specified host using specified "
+            log.error("Could not connect to the specified host using specified "
                   "username and password")
             return -1
-        print("Connected to", service_instance)
+        log.info(f"Connected to {service_instance}")
 
         # get vm
         vm = get_vm_by_name(service_instance, args.vm)
 
-        print("----------------- PRINTING SNAPSHOTS --------------- ")
+        log.info("----------------- PRINTING SNAPSHOTS --------------- ")
 
         # printing SNAPSHOTS
         snapshot_paths = list_snapshots_recursively(
                             vm.snapshot.rootSnapshotList)
         for snapshot in snapshot_paths:
-            print(snapshot)
+            log.info(snapshot)
 
         # get current snapshot
-        print("----------------- CURRENT SNAPSHOT --------------- ")
+        log.info("----------------- CURRENT SNAPSHOT --------------- ")
         current_snapref = vm.snapshot.currentSnapshot
         current_snap_obj = get_current_snap_obj(
                             vm.snapshot.rootSnapshotList, current_snapref)
@@ -224,8 +225,8 @@ def main():
                                 current_snap_obj[0].description,
                                 current_snap_obj[0].createTime,
                                 current_snap_obj[0].state)
-        print("Virtual machine %s current snapshot is:" % vm.name)
-        print(current_snapshot)
+        log.info(f"Virtual machine %s current snapshot is {vm.name}")
+        log.info(current_snapshot)
 
         revert_to_snap(service_instance, current_snap_obj[0])
 
@@ -237,7 +238,7 @@ def main():
 
         Disconnect(service_instance)
     except vmodl.MethodFault as error:
-        print("Caught vmodl fault : " + e.msg)
+        log.error("Caught vmodl fault : " + e.msg)
         return -1
 
     return 0
