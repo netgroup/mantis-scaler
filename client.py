@@ -77,7 +77,11 @@ class Client:
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/download-program"
         payload = {"url" : program_url}
         log.info(f"Downloading program: {program_url}")
-        r = requests.post(url, data = payload)
+        try:
+            r = requests.post(url, data = payload, timeout=20)
+        except requests.exceptions.Timeout as e:
+            log.error(f"Download timeout")
+            raise e
         #print(r.text)
         log.info(f"Server answer: {r.status_code}")
 
@@ -94,7 +98,11 @@ class Client:
         files = {'file': open(f'{filename}','rb')}
         log.info(f"Uploading program: {filename}")
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/upload-program"
-        r = requests.post(url, files=files)
+        try:
+            r = requests.post(url, files=files, timeout=20)
+        except requests.exceptions.Timeout as e:
+            log.error(f"Upload timeout")
+            raise e
         #print(r.text)
         log.info(f"Server answer: {r.status_code}")
 
@@ -108,7 +116,11 @@ class Client:
         """
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/start"
         payload = {"program" : program, "args" : args}
-        r = requests.post(url, json = payload)
+        try:
+            r = requests.post(url, json = payload, timeout=20)
+        except requests.exceptions.Timeout as e:
+            log.error(f"Start program timeout")
+            raise e
         log.info(f"Starting program: {program} {args}")
         log.info(f"Server answer: {r.status_code}")
         #print(r.text)
@@ -120,7 +132,11 @@ class Client:
         curl -i -H "Content-Type: application/json" -XPOST --data '' http://10.0.254.33:5000/stop
         """
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/stop"
-        r = requests.post(url, json = '')
+        try:
+            r = requests.post(url, json = '', timeout=20)
+        except requests.exceptions.Timeout as e:
+            log.error(f"Stop program timeout")
+            raise e
         log.info(f"Stopping program")
         log.info(f"Server answer: {r.status_code}")
         #print(r.text)
@@ -133,7 +149,11 @@ class Client:
         """
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/get-logs"
         log.info(f"Fetching logs")
-        r = requests.get(url)
+        try:
+            r = requests.get(url, timeout=20)
+        except requests.exceptions.Timeout as e:
+            log.error(f"Get results timeout")
+            raise e
         log.info(f"Server answer: {r.status_code}")
         filename = f"{self.trace_name}.zip"
         filepath = os.path.join(self.trace_path, filename) 
@@ -169,11 +189,49 @@ class Client:
 
 
 
+def analyse_sample(malware_file, capture_name):
+    """
+    Do the whole analysis and create the clean trace
+    """
+    c = Client(INFECTED_VM_IP_ADDRESS, trace_name=capture_name)
+    c.upload_program(malware_file)
+    c.start_capture()
+    path, file = os.path.split(malware_file)
+    c.start_program(f"C:/MalwareTraces/uploads/{file}", "")
+    for i in track(range(MALWARE_EXECUTION_TIME), description="Malware is running..."):
+        time.sleep(1)  # Wait some time for collecting the data
+    c.stop_program() 
+    c.get_results() 
+    c.stop_capture() 
+    c.write_meta() 
+    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
+
+def run_campaign(malware_path):
+    """
+    Run an analysis for all the malware samples in 'malware_path'
+    """
+    onlyfiles = [f for f in os.listdir(malware_path) if os.path.isfile(os.path.join(malware_path, f))]
+    for file in onlyfiles:
+        filename, extension = os.path.splitext(malware_file_with_path)
+        malware_file_with_path = os.path.join(malware_path, file)
+        print(malware_file_with_path)
+        if extension != 'exe': 
+            os.rename(malware_file_with_path, malware_file_with_path + '.exe')
+            malware_file_with_path = malware_file_with_path + '.exe'
+        try:
+            analyse_sample(malware_file_with_path, filename)
+        except Exception as e:
+            print(e)
+        revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+
+
+
 def main():
     ###### Create a Client object for a specific trace
 
     #c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
-    c = Client(INFECTED_VM_IP_ADDRESS, trace_name="avemaria_61a_lb1")
+    c = Client(INFECTED_VM_IP_ADDRESS, trace_name="avemaria_61a_lb4")
+    #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="test_createprocess1")
 
     ###### Download the malware
 
@@ -185,6 +243,7 @@ def main():
 
     ###### ... or upload the malware
     c.upload_program('../malwares/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe')
+    #c.upload_program('./tests/create_process/createprocess2.exe')
     
     ###### Start the capture
     c.start_capture()
@@ -194,6 +253,7 @@ def main():
     #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
     #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
     c.start_program("C:/MalwareTraces/uploads/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe", "")
+    #c.start_program("C:/MalwareTraces/uploads/createprocess2.exe", '"ping 8.8.8.8"')
 
     ###### Wait some time
     for i in track(range(MALWARE_EXECUTION_TIME), description="Malware is running..."):
@@ -206,7 +266,7 @@ def main():
     c.get_results() 
     # stopping the capture
     c.stop_capture() 
-    # writing meta information 
+    # writing meta information about capture parameters
     c.write_meta() 
     # create a clean trace
     parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
@@ -220,4 +280,5 @@ if __name__ == '__main__':
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
     main()
+    #run_campaign("malware_samples/")
     
