@@ -41,7 +41,7 @@ ROUTER_IP_ADDRESS = "192.168.1.1"
 ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
 
 # EXPERIMENT SETTINGS
-MALWARE_EXECUTION_TIME = 30 
+MALWARE_EXECUTION_TIME = 100 
 
 class Client:
     def __init__(self, ip=None, port=INFECTED_VM_PORT, mac_address=INFECTED_VM_MAC_ADDRESS, trace_name="foo"):
@@ -133,7 +133,7 @@ class Client:
         """
         url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/stop"
         try:
-            r = requests.post(url, json = '', timeout=20)
+            r = requests.post(url, json = '', timeout=60)
         except requests.exceptions.Timeout as e:
             log.error(f"Stop program timeout")
             raise e
@@ -209,20 +209,23 @@ def analyse_sample(malware_file, capture_name):
 def run_campaign(malware_path):
     """
     Run an analysis for all the malware samples in 'malware_path'
+    TODO: refactor "onlyfiles" to "onlyfans"
     """
     onlyfiles = [f for f in os.listdir(malware_path) if os.path.isfile(os.path.join(malware_path, f))]
     for file in onlyfiles:
-        filename, extension = os.path.splitext(malware_file_with_path)
         malware_file_with_path = os.path.join(malware_path, file)
-        print(malware_file_with_path)
-        if extension != 'exe': 
+        filename, extension = os.path.splitext(file)
+        log.info(f"analyzing {malware_file_with_path}")
+        print(f"filename: {filename}, extension:{extension}")
+        if not extension.endswith('exe'): 
             os.rename(malware_file_with_path, malware_file_with_path + '.exe')
             malware_file_with_path = malware_file_with_path + '.exe'
+            revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
         try:
             analyse_sample(malware_file_with_path, filename)
         except Exception as e:
             print(e)
-        revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+        #revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
 
 
 
@@ -230,7 +233,7 @@ def main():
     ###### Create a Client object for a specific trace
 
     #c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
-    c = Client(INFECTED_VM_IP_ADDRESS, trace_name="avemaria_61a_lb4")
+    c = Client(INFECTED_VM_IP_ADDRESS, trace_name="avemaria_61a_lb5")
     #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="test_createprocess1")
 
     ###### Download the malware
@@ -266,6 +269,8 @@ def main():
     c.get_results() 
     # stopping the capture
     c.stop_capture() 
+    
+
     # writing meta information about capture parameters
     c.write_meta() 
     # create a clean trace
@@ -279,6 +284,6 @@ if __name__ == '__main__':
     if os.geteuid() != 0:
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
-    main()
-    #run_campaign("malware_samples/")
+    #main()
+    run_campaign("malware_samples/")
     

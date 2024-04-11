@@ -174,7 +174,7 @@ def revert_to_current_snapshot(host, user, password, port, vm_name):
 
         Disconnect(service_instance)
     except vmodl.MethodFault as error:
-        log.error("Caught vmodl fault : " + e.msg)
+        log.error("Caught vmodl fault : " + error.msg)
         return -1
 
     return 0
