@@ -10,6 +10,7 @@ LOGS = "ping_wget_udp_logs_v2.txt"
 OUT_FILE = "out.pcap"
 
 MARGIN = 200 # [s]
+TCP_CONN_MARGIN = 0.3
 LDAP_DELTA = 116444736000000000 # [100 ns]
 
 ETH_P_IP = 0x0800
@@ -193,6 +194,20 @@ def compare_tcp_conn(pkt, conn):
         )
 
 
+def compare_tcp_conn_log(log, conn):    
+    return (
+        (log["ip.src"] == conn["sock1"]["ip"] and
+         log["srcport"] == conn["sock1"]["port"] and
+         log["ip.dst"] == conn["sock2"]["ip"] and
+         log["dstport"] == conn["sock2"]["port"])
+        or
+        (log["ip.dst"] == conn["sock1"]["ip"] and
+         log["dstport"] == conn["sock1"]["port"] and
+         log["ip.src"] == conn["sock2"]["ip"] and
+         log["srcport"] == conn["sock2"]["port"])
+        )
+
+
 def find_tcp(log, trace):
     '''
     just take everything from a TCP connection
@@ -230,6 +245,70 @@ def find_tcp(log, trace):
             pkt_idx_list.append(idx)
             # add to output list
             pkt_list_out.append(trace[idx])
+    # start removing from the last one, to not break the index
+    for idx in reversed(pkt_idx_list):
+        rootLogger.debug(f"elim #{idx}")
+        trace.pop(idx)
+    
+    tcp_conn_list.append(conn)
+    tcp_conn_list.append(conn_rev)
+
+def find_tcp_v2(log, trace, logs):
+    '''
+    just take everything from a TCP connection
+    if something else reopens a connection using the same couple of ports
+    there will be an error
+    (should not look at MAC addresses?)
+
+    v2: save the list of found packets, then also save the list of log lines
+    with the same connection and compare length
+    if log lines are < TCP_CONN_MARGIN of the trace, discard
+
+    POSSIBLE IMPROVEMENTS:
+    - go over every single packet, then complete with missing ACKs
+    - check that handshake was completed
+    - check if connection is closed (FIN, RST)
+    '''
+    log_conn_list = list()
+    pkt_conn_list = list()
+    # first check conn
+    conn = {
+        "sock1": {"ip": log["ip.src"], "port": log["srcport"]},
+        "sock2": {"ip": log["ip.dst"], "port": log["dstport"]}
+    }
+    conn_rev = {
+        "sock1": conn["sock2"],
+        "sock2": conn["sock1"]
+    }
+    # check if the connection has been already processed
+    if conn in tcp_conn_list:
+        return
+
+    # find first packet
+    first_pkt_idx = find_pkt(log, trace)
+    if first_pkt_idx < 0:
+        # not found
+        return
+    pkt_idx_list = list()
+    for idx in range(first_pkt_idx, len(trace)):
+        if compare_tcp_conn(trace[idx], conn):
+            rootLogger.debug(f"found: pkt #{idx}")
+            pkt_idx_list.append(idx)
+            # add to pkt conn list
+            pkt_conn_list.append(trace[idx])
+    # find log lines with same connection
+    for idx, log in logs.iterrows():
+        if compare_tcp_conn_log(log, conn):
+            rootLogger.debug(f"found: log #{idx} belonging to conn")
+            log_conn_list.append(log)
+    rootLogger.debug(f"pkt # in trace: {len(pkt_conn_list)}, pkt # in logs: {len(log_conn_list)}")
+    # the packet was "probably" logged by mistake
+    if len(log_conn_list) < len(pkt_conn_list) * TCP_CONN_MARGIN:
+        rootLogger.info(f"log line with TCP pkt discarded:\n{log}")
+        return
+
+    # do pkt list out
+    pkt_list_out.extend(pkt_conn_list)
     # start removing from the last one, to not break the index
     for idx in reversed(pkt_idx_list):
         rootLogger.debug(f"elim #{idx}")
@@ -306,7 +385,7 @@ def parse_pcap(logs_file, trace_file, out_file, dbg=False):
         if log["eth.type"] == ETH_P_IP:
             if log["ip.proto"] == IPPROTO_TCP:
                 rootLogger.debug("TCP packet")
-                find_tcp(log, trace)
+                find_tcp_v2(log, trace, logs)
             elif log["ip.proto"] == IPPROTO_UDP:
                 rootLogger.debug("UDP packet")
                 find_udp(log, trace)
