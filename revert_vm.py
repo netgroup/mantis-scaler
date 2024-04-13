@@ -68,7 +68,7 @@ def get_vm_by_name(service_instance, vm_name):
 #    WaitForTasks(task, service_instance)
 
 def revert_to_snap(service_instance, snapshot):
-    log.info(f"Revering to {snapshot.name}...")
+    log.info(f"Reverting to {snapshot.name}...")
     snap_obj = snapshot.snapshot
     task = [snap_obj.RevertToSnapshot_Task()]
     WaitForTasks(task, service_instance)
