@@ -2,6 +2,8 @@ import os
 from scapy.all import *
 from rich.console import Console
 from rich.table import Table
+from rich.progress import track
+
 
 def read_lines(file):
     with open(file, 'r') as fp:
@@ -15,7 +17,7 @@ def get_packets_number(pcap_file):
     return count
 
 
-def print_logs():
+def print_logs(dirname="logs"):
     """
     Printing the stats for log files
     """
@@ -24,11 +26,10 @@ def print_logs():
     table.add_column("Folder", style="magenta")
     table.add_column("logs lines", justify="right", style="cyan")
     table.add_column("clean pkts", justify="right", style="green")
-    table.add_column("ok?", style="red")
+    table.add_column("sanity", style="red")
 
-    LOGS_PATH = "logs"
-    for d in os.listdir(LOGS_PATH):
-        dir_path = os.path.join(LOGS_PATH, d)
+    for d in track(os.listdir(dirname), "Analysing data..."):
+        dir_path = os.path.join(dirname, d)
         if os.path.isdir(dir_path):
             clean_file = os.path.join(dir_path, "clean.pcap")
             log_file = os.path.join(dir_path, "logs.txt")
@@ -38,7 +39,14 @@ def print_logs():
                 #log_size = os.path.getsize(log_file)
                 log_lines = read_lines(log_file) 
                 #print(f"{clean_file} {clean_size} \n {log_file} {log_size}")
-                check = '[bold red]X ' if  log_lines > clean_packets_number else '[green]:heavy_check_mark:'
+                if log_lines == 0 and clean_packets_number == 0:
+                    check = '[bold grey]- '
+                elif (log_lines > clean_packets_number) or \
+                   (log_lines == 0 and clean_packets_number > 0) or \
+                   (clean_packets_number > log_lines * 2.5): 
+                    check = '[bold red]X '
+                else:
+                    check = '[green]:heavy_check_mark:'
                 table.add_row(d, str(log_lines), str(clean_packets_number), check)
                 #if log_lines > clean_packets_number:
 
@@ -46,4 +54,5 @@ def print_logs():
     console.print(table)
 
 if __name__ == '__main__':
-    print_logs()
+    dirname = "logs"
+    print_logs(dirname)
