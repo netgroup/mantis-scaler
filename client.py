@@ -41,7 +41,8 @@ ROUTER_IP_ADDRESS = "192.168.1.1"
 ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
 
 # EXPERIMENT SETTINGS
-MALWARE_EXECUTION_TIME = 100 
+MALWARE_EXECUTION_TIME = 60*5
+SNAPSHOT_SYNC_TIME = 20
 
 class Client:
     def __init__(self, ip=None, port=INFECTED_VM_PORT, mac_address=INFECTED_VM_MAC_ADDRESS, trace_name="foo"):
@@ -137,9 +138,11 @@ class Client:
         except requests.exceptions.Timeout as e:
             log.error(f"Stop program timeout")
             raise e
+            # return False
         log.info(f"Stopping program")
         log.info(f"Server answer: {r.status_code}")
         #print(r.text)
+        # return True
 
     def get_results(self):
         """
@@ -200,7 +203,9 @@ def analyse_sample(malware_file, capture_name):
     c.start_program(f"C:/MalwareTraces/uploads/{file}", "")
     for i in track(range(MALWARE_EXECUTION_TIME), description="Malware is running..."):
         time.sleep(1)  # Wait some time for collecting the data
-    c.stop_program() 
+    # if not c.stop_program():
+    #     return
+    c.stop_program()
     c.get_results() 
     c.stop_capture() 
     c.write_meta() 
@@ -212,20 +217,31 @@ def run_campaign(malware_path):
     TODO: refactor "onlyfiles" to "onlyfans"
     """
     onlyfiles = [f for f in os.listdir(malware_path) if os.path.isfile(os.path.join(malware_path, f))]
+    log.info(f"{len(onlyfiles)} files to analyse")
+    success = error = 0
     for file in onlyfiles:
         malware_file_with_path = os.path.join(malware_path, file)
         filename, extension = os.path.splitext(file)
+        print(f"total: {len(onlyfiles)} success: {success} error: {error}")
         log.info(f"analyzing {malware_file_with_path}")
         print(f"filename: {filename}, extension:{extension}")
         if not extension.endswith('exe'): 
             os.rename(malware_file_with_path, malware_file_with_path + '.exe')
             malware_file_with_path = malware_file_with_path + '.exe'
-            revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+        # revert to a clean snapshot
+        revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+
+        for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
+            time.sleep(1)  # Wait some time for collecting the data
         try:
             analyse_sample(malware_file_with_path, filename)
+            log.info("analysis done!")
+            success += 1
         except Exception as e:
             print(e)
-        #revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+            print(traceback.format_exc())
+            error += 1
+            continue # go to next malware
 
 
 
@@ -285,5 +301,5 @@ if __name__ == '__main__':
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
     #main()
-    run_campaign("malware_samples/")
+    run_campaign("malware_samples_virussing/")
     
