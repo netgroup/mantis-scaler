@@ -209,7 +209,7 @@ def analyse_sample(malware_file, capture_name):
     c.get_results() 
     c.stop_capture() 
     c.write_meta() 
-    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
+    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"), os.path.join(c.trace_path, "logs_errors.txt")) 
 
 def run_campaign(malware_path):
     """

@@ -5,9 +5,10 @@ import logging
 
 #TODO controlla pacc 496 e seccessivi, sono nel log ma non dovrebbero
 
-TRACE = "ping_wget_udp_v2.pcap"
-LOGS = "ping_wget_udp_logs_v2.txt"
-OUT_FILE = "out.pcap"
+TRACE = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir.pcap"
+LOGS = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/logs.txt"
+OUT_FILE = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/prova.pcap"
+LOG_ERR_FILE = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/logs_errors.txt"
 
 MARGIN = 200 # [s]
 TCP_CONN_MARGIN = 0.3
@@ -47,15 +48,19 @@ consoleHandler = logging.StreamHandler()
 consoleHandler.setFormatter(logFormatter)
 rootLogger.addHandler(consoleHandler)
 
+# logger for errors in logs file
+errLogger = logging.getLogger("err_logger")
+
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("-t", metavar="trace_file_path", default=TRACE, help="path to trace file")
     parser.add_argument("-l", metavar="logs_file_path", default=LOGS, help="path to logs file")
     parser.add_argument("-o", metavar="out_file_path", default=OUT_FILE, help="path to out file")
+    parser.add_argument("-e", metavar="out_log_err_path", default=LOG_ERR_FILE, help="path to out log error file")
     parser.add_argument("--debug", action='store_true', help="print debug logs")
     args = parser.parse_args()
-    return args.l, args.t, args.o, args.debug
+    return args.l, args.t, args.o, args.e, args.debug
 
 
 def read_logs(log_file):
@@ -297,14 +302,16 @@ def find_tcp_v2(log, trace, logs):
             # add to pkt conn list
             pkt_conn_list.append(trace[idx])
     # find log lines with same connection
-    for idx, log in logs.iterrows():
-        if compare_tcp_conn_log(log, conn):
+    for idx, row in logs.iterrows():
+        if compare_tcp_conn_log(row, conn):
             rootLogger.debug(f"found: log #{idx} belonging to conn")
-            log_conn_list.append(log)
+            log_conn_list.append(row)
     rootLogger.debug(f"pkt # in trace: {len(pkt_conn_list)}, pkt # in logs: {len(log_conn_list)}")
     # the packet was "probably" logged by mistake
     if len(log_conn_list) < len(pkt_conn_list) * TCP_CONN_MARGIN:
         rootLogger.info(f"log line with TCP pkt discarded:\n{log}")
+        # errLogger.info(f"\n{log}\n")
+        errLogger.info(str(log.values).replace(" ", ",").replace("'", "").replace("[", "").replace("]", "").replace("\n", ""))
         return
 
     # do pkt list out
@@ -374,13 +381,21 @@ def find_icmp(log, trace):
         trace.pop(idx)
 
 
-def parse_pcap(logs_file, trace_file, out_file, dbg=False):
+def parse_pcap(logs_file, trace_file, out_file, log_err_file, dbg=False):
+    # logger for errors in logs file
+    fileHandler = logging.FileHandler(log_err_file)
+    fileHandler.setFormatter(logFormatter)
+    errLogger.addHandler(fileHandler)
+    errLogger.setLevel(logging.INFO)
+
     if dbg:
         rootLogger.setLevel(logging.DEBUG)
     else:
         rootLogger.setLevel(logging.INFO)
     logs = read_logs(logs_file)
+    rootLogger.debug(f"##########\nlogs:\n{logs}\n")
     trace = read_trace(trace_file)
+    rootLogger.debug(f"##########\ntrace:\n{trace}\n")
     for _, log in logs.iterrows():
         if log["eth.type"] == ETH_P_IP:
             if log["ip.proto"] == IPPROTO_TCP:
@@ -406,5 +421,5 @@ def parse_pcap(logs_file, trace_file, out_file, dbg=False):
 
 
 if __name__ == "__main__":
-    logs_file, trace_file, out_file, dbg = parse_args()
-    parse_pcap(logs_file, trace_file, out_file, dbg)
+    logs_file, trace_file, out_file, out_log_err_file, dbg = parse_args()
+    parse_pcap(logs_file, trace_file, out_file, out_log_err_file, dbg)
