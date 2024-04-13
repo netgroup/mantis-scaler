@@ -9,7 +9,7 @@ TRACE = "ping_wget_udp_v2.pcap"
 LOGS = "ping_wget_udp_logs_v2.txt"
 OUT_FILE = "out.pcap"
 
-MARGIN = 1 # [s]
+MARGIN = 200 # [s]
 LDAP_DELTA = 116444736000000000 # [100 ns]
 
 ETH_P_IP = 0x0800
@@ -131,10 +131,17 @@ def check_pkt_eq_log(pkt, log, icmp_reply_seq=False):
             return False
     else:
         # generic
-        return (pkt[IP].src == log["ip.src"] and
-                pkt[IP].dst == log["ip.dst"] and
-                pkt[Ether].src == log["eth.src"] and
-                pkt[Ether].dst == log["eth.dst"])
+        if IP in pkt:
+            return (pkt[IP].src == log["ip.src"] and
+                    pkt[IP].dst == log["ip.dst"] and
+                    pkt[Ether].src == log["eth.src"] and
+                    pkt[Ether].dst == log["eth.dst"])
+        elif Ether in pkt:
+            return (pkt[Ether].src == log["eth.src"] and
+                    pkt[Ether].dst == log["eth.dst"] and
+                    pkt[Ether].type == log["eth.type"])
+        else:
+            rootLogger.warning("packet is not ethernet")
     
 
 def find_pkt(log, trace):
