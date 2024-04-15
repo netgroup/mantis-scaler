@@ -26,6 +26,7 @@ def print_logs(dirname="logs"):
     table.add_column("Folder", style="magenta")
     table.add_column("logs lines", justify="right", style="cyan")
     table.add_column("clean pkts", justify="right", style="green")
+    table.add_column("logs errors", justify="right", style="red")
     table.add_column("sanity", style="red")
 
     for d in track(os.listdir(dirname), "Analysing data..."):
@@ -33,11 +34,13 @@ def print_logs(dirname="logs"):
         if os.path.isdir(dir_path):
             clean_file = os.path.join(dir_path, "clean.pcap")
             log_file = os.path.join(dir_path, "logs.txt")
+            log_file_error = os.path.join(dir_path, "logs_errors.txt")
             if os.path.isfile(clean_file):
                 clean_size = os.path.getsize(clean_file)
                 clean_packets_number = get_packets_number(clean_file)
                 #log_size = os.path.getsize(log_file)
                 log_lines = read_lines(log_file) 
+                log_error_lines = read_lines(log_file_error) if os.path.isfile(log_file_error) else 0
                 #print(f"{clean_file} {clean_size} \n {log_file} {log_size}")
                 if log_lines == 0 and clean_packets_number == 0:
                     check = '[bold grey]- '
@@ -47,7 +50,7 @@ def print_logs(dirname="logs"):
                     check = '[bold red]X '
                 else:
                     check = '[green]:heavy_check_mark:'
-                table.add_row(d, str(log_lines), str(clean_packets_number), check)
+                table.add_row(d, str(log_lines), str(clean_packets_number), str(log_error_lines), check)
                 #if log_lines > clean_packets_number:
 
     console = Console()

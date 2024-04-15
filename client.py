@@ -4,6 +4,7 @@ import requests
 import os
 import time
 import json
+import shutil
 from dotenv import load_dotenv
 from zipfile import ZipFile
 import logging
@@ -52,6 +53,9 @@ class Client:
 
         self.trace_name = trace_name
         self.trace_path = os.path.join(LOGS_DIR, trace_name)
+        if os.path.isdir(self.trace_path):
+            print(f"Deleting previous instance of {self.trace_path}")
+            shutil.rmtree(self.trace_path)
         os.makedirs(self.trace_path, exist_ok=True)
 
     def start_capture(self):
@@ -65,6 +69,7 @@ class Client:
         filepath = os.path.join(self.trace_path, filename)
         self.capture_file =  filepath
         wrpcap(filepath, result)
+        time.sleep(2) # just to be sure the packets are written correctly
         log.info(f"Packets written in {filepath}")
         #print("Done.")
 
@@ -301,5 +306,6 @@ if __name__ == '__main__':
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
     #main()
-    run_campaign("malware_samples_virussing/")
+    run_campaign("malware_debug//")
+    #run_campaign("malware_samples_virussing/")
     
