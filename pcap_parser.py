@@ -10,7 +10,7 @@ LOGS = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/logs.txt"
 OUT_FILE = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/prova.pcap"
 LOG_ERR_FILE = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/logs_errors.txt"
 
-MARGIN = 200 # [s]
+MARGIN = 500 # [s]
 TCP_CONN_MARGIN = 0.3
 LDAP_DELTA = 116444736000000000 # [100 ns]
 
@@ -84,12 +84,18 @@ def trace_find_idx_from_ts(trace, timestamp, direction):
         # timestamp has to be greater
         for i in range(len(trace)):
             if trace[i].time >= timestamp - MARGIN:
+                rootLogger.debug(f"timestamp found! pkt #{i}, time: {trace[i].time}")
                 return i
     elif direction == IN:
         # timestamp has to be lower
-        for i in range(len(trace)):
+        for i in range(len(trace)-1):
             if trace[i].time <= timestamp + MARGIN and trace[i+1].time > timestamp + MARGIN:
+                rootLogger.debug(f"timestamp found! pkt #{i}, time: {trace[i].time}")
                 return i
+        # check last
+        if trace[-1].time <= timestamp + MARGIN:
+            rootLogger.debug(f"timestamp found! pkt #{i+1}, time: {trace[i+1].time}")
+            return i+1
     # not found
     return -1
 
@@ -152,7 +158,19 @@ def check_pkt_eq_log(pkt, log, icmp_reply_seq=False):
 
 def find_pkt(log, trace):
     # get first packet in trace from timestamp
-    start_idx = trace_find_idx_from_ts(trace, log["tstamp"], log["direction"])
+    # start_idx = trace_find_idx_from_ts(trace, log["tstamp"], log["direction"])
+    # if start_idx < 0:
+    #     rootLogger.debug("timestamp not found!")
+
+
+    # start from first packet
+    if log["direction"] == OUT:
+        start_idx = 0
+    elif log["direction"] == IN:
+        start_idx = len(trace) - 1
+
+
+
     # if packet is incoming need to loop backwards
     if log["direction"] == OUT:
         rng = range(start_idx, len(trace))
@@ -301,14 +319,32 @@ def find_tcp_v2(log, trace, logs):
             pkt_idx_list.append(idx)
             # add to pkt conn list
             pkt_conn_list.append(trace[idx])
+
+    # count packets not considering outgoing ACKs and retransmits
+    num_retransmit = 0
+    seq_numbers = list()
+    for pkt in pkt_conn_list:
+        if pkt[TCP].seq not in seq_numbers:
+            seq_numbers.append(pkt[TCP].seq)
+        else:
+            num_retransmit += 1
+    #TODO ACKs
+
+    num_pkts = len(pkt_conn_list)
+
+    rootLogger.debug(f"found {num_retransmit} retransmits")
+    rootLogger.debug(f"tot number of pkts found: {num_pkts}")
+    num_pkts -= num_retransmit
+    rootLogger.debug(f"number of pkts found, not counting retransmits: {num_pkts}")
+
     # find log lines with same connection
     for idx, row in logs.iterrows():
         if compare_tcp_conn_log(row, conn):
             rootLogger.debug(f"found: log #{idx} belonging to conn")
             log_conn_list.append(row)
-    rootLogger.debug(f"pkt # in trace: {len(pkt_conn_list)}, pkt # in logs: {len(log_conn_list)}")
+    rootLogger.debug(f"pkt # in trace: {num_pkts}, pkt # in logs: {len(log_conn_list)}")
     # the packet was "probably" logged by mistake
-    if len(log_conn_list) < len(pkt_conn_list) * TCP_CONN_MARGIN:
+    if len(log_conn_list) < num_pkts * TCP_CONN_MARGIN:
         rootLogger.info(f"log line with TCP pkt discarded:\n{log}")
         # errLogger.info(f"\n{log}\n")
         errLogger.info(str(log.values).replace(" ", ",").replace("'", "").replace("[", "").replace("]", "").replace("\n", ""))
@@ -399,13 +435,13 @@ def parse_pcap(logs_file, trace_file, out_file, log_err_file, dbg=False):
     for _, log in logs.iterrows():
         if log["eth.type"] == ETH_P_IP:
             if log["ip.proto"] == IPPROTO_TCP:
-                rootLogger.debug("TCP packet")
+                rootLogger.debug(f"TCP packet:\n{log}")
                 find_tcp_v2(log, trace, logs)
             elif log["ip.proto"] == IPPROTO_UDP:
-                rootLogger.debug("UDP packet")
+                rootLogger.debug(f"UDP packet:\n{log}")
                 find_udp(log, trace)
             elif log["ip.proto"] == IPPROTO_ICMP:
-                rootLogger.debug("ICMP packet")
+                rootLogger.debug(f"ICMP packet:\n{log}")
                 find_icmp(log, trace)
             else:
                 rootLogger.debug(f"generic packet: ip.proto = {log['ip.proto']}")
