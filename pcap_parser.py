@@ -3,7 +3,7 @@ import pandas as pd
 import argparse
 import logging
 
-#TODO controlla pacc 496 e seccessivi, sono nel log ma non dovrebbero
+#TODO ARP
 
 TRACE = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir.pcap"
 LOGS = "logs/virussign.com_31e6af26bb87de410ce6a56701730ea9.vir/logs.txt"
@@ -15,6 +15,7 @@ TCP_CONN_MARGIN = 0.3
 LDAP_DELTA = 116444736000000000 # [100 ns]
 
 ETH_P_IP = 0x0800
+ETH_P_ARP = 0x0806
 IPPROTO_TCP = 6
 IPPROTO_UDP = 17
 IPPROTO_ICMP = 1
@@ -418,11 +419,18 @@ def find_icmp(log, trace):
 
 
 def parse_pcap(logs_file, trace_file, out_file, log_err_file, dbg=False):
+    global tcp_conn_list, pkt_list_out
     # logger for errors in logs file
+    if errLogger.hasHandlers():
+        for handler in errLogger.handlers:
+            errLogger.removeHandler(handler)
     fileHandler = logging.FileHandler(log_err_file)
     fileHandler.setFormatter(logFormatter)
     errLogger.addHandler(fileHandler)
     errLogger.setLevel(logging.INFO)
+
+    tcp_conn_list = list()
+    pkt_list_out = list()
 
     if dbg:
         rootLogger.setLevel(logging.DEBUG)

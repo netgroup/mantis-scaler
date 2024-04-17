@@ -1,4 +1,5 @@
 import os
+import argparse
 from scapy.all import *
 from rich.console import Console
 from rich.table import Table
@@ -56,6 +57,13 @@ def print_logs(dirname="logs"):
     console = Console()
     console.print(table)
 
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-d", metavar="logs_dir_path", default="logs", help="path to logs dir")
+    args = parser.parse_args()
+    print(args.d)
+    return args.d
+
 if __name__ == '__main__':
-    dirname = "logs"
+    dirname = parse_args()
     print_logs(dirname)

@@ -42,8 +42,8 @@ ROUTER_IP_ADDRESS = "192.168.1.1"
 ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
 
 # EXPERIMENT SETTINGS
-MALWARE_EXECUTION_TIME = 60*5
-SNAPSHOT_SYNC_TIME = 20
+MALWARE_EXECUTION_TIME = 60#*5
+SNAPSHOT_SYNC_TIME = 30
 
 class Client:
     def __init__(self, ip=None, port=INFECTED_VM_PORT, mac_address=INFECTED_VM_MAC_ADDRESS, trace_name="foo"):
@@ -195,6 +195,21 @@ class Client:
             json.dump(data, f, indent=4)
         log.info(f"Metadata written on {filepath}")
 
+    def analyse_logs(self):
+        """
+        Run the analysis
+        """
+        clean_pcap = os.path.join(self.trace_path, "clean.pcap")
+        logs_errors = os.path.join(self.trace_path, "logs_errors.txt")
+        log_file_size = os.stat(self.log_file).st_size
+        capture_file_size = os.stat(self.capture_file).st_size
+        print(f"analysing logs:")
+        print(f"\tlogfile: {self.log_file} (size: {log_file_size})")
+        print(f"\tcapture file: {self.capture_file} (size: {capture_file_size})")
+        print(f"\tclean pcap: {clean_pcap}")
+        print(f"\tlogs errors: {logs_errors}")
+        parse_pcap(self.log_file, self.capture_file, clean_pcap, logs_errors) 
+
 
 
 def analyse_sample(malware_file, capture_name):
@@ -214,7 +229,8 @@ def analyse_sample(malware_file, capture_name):
     c.get_results() 
     c.stop_capture() 
     c.write_meta() 
-    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"), os.path.join(c.trace_path, "logs_errors.txt")) 
+    c.analyse_logs()
+    #parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"), os.path.join(c.trace_path, "logs_errors.txt")) 
 
 def run_campaign(malware_path):
     """
@@ -229,7 +245,7 @@ def run_campaign(malware_path):
         filename, extension = os.path.splitext(file)
         print(f"total: {len(onlyfiles)} success: {success} error: {error}")
         log.info(f"analyzing {malware_file_with_path}")
-        print(f"filename: {filename}, extension:{extension}")
+        #print(f"filename: {filename}, extension:{extension}")
         if not extension.endswith('exe'): 
             os.rename(malware_file_with_path, malware_file_with_path + '.exe')
             malware_file_with_path = malware_file_with_path + '.exe'
@@ -306,6 +322,6 @@ if __name__ == '__main__':
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
     #main()
-    run_campaign("malware_debug//")
-    #run_campaign("malware_samples_virussing/")
+    #run_campaign("malware_debug//")
+    run_campaign("malware_samples_virussing/")
     
