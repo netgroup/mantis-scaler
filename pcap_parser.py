@@ -39,7 +39,9 @@ COLUMNS = ["tstamp",
            "ip.dst",
            "ip.proto",
            "srcport",
-           "dstport"]
+           "dstport",
+           "seqn"
+           ]
 
 
 logFormatter = logging.Formatter(
@@ -67,6 +69,7 @@ def parse_args():
 def read_logs(log_file):
     logs = pd.read_csv(log_file, header=None, names=COLUMNS)
     # remove the delta and convert from 100 ns to seconds (1e7)
+    print(logs["tstamp"])
     logs["tstamp"] = logs["tstamp"].apply(lambda x: (x - LDAP_DELTA) / 1e7)
     # fix hex values
     logs["eth.type"] = logs["eth.type"].apply(lambda x: int(str(x), 16))

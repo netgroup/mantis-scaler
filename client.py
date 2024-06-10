@@ -5,6 +5,7 @@ import os
 import time
 import json
 import shutil
+import subprocess
 from dotenv import load_dotenv
 from zipfile import ZipFile
 import logging
@@ -12,7 +13,7 @@ from rich.logging import RichHandler
 from rich.progress import track
 
 from revert_vm import revert_to_current_snapshot
-from pcap_parser import parse_pcap
+from pcap_parser_v2 import parse_pcap
 
 
 FORMAT = "%(message)s"
@@ -33,17 +34,18 @@ VSPHERE_HOST = "pluto.mrt.red"
 VM_NAME = "Windows 11 22H2"
 
 # TOPOLOGY SETTINGS
-INFECTED_VM_IP_ADDRESS = "192.168.1.50"
+INFECTED_VM_IP_ADDRESS = "192.168.1.52"
 INFECTED_VM_PORT = 5000
-LOGS_DIR = "logs"
+LOGS_DIR = "sdb1/logs_win11_06_10"
 INFECTED_VM_MAC_ADDRESS = "00:50:56:8c:8a:4a"
 INTERFACE = "ens35"
 ROUTER_IP_ADDRESS = "192.168.1.1"
 ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
 
 # EXPERIMENT SETTINGS
-MALWARE_EXECUTION_TIME = 60#*5
-SNAPSHOT_SYNC_TIME = 30
+MALWARE_EXECUTION_TIME = 60*5
+SNAPSHOT_SYNC_TIME = 60
+MAX_TRACE_SIZE = 10e9 # 1GB
 
 class Client:
     def __init__(self, ip=None, port=INFECTED_VM_PORT, mac_address=INFECTED_VM_MAC_ADDRESS, trace_name="foo"):
@@ -58,20 +60,30 @@ class Client:
             shutil.rmtree(self.trace_path)
         os.makedirs(self.trace_path, exist_ok=True)
 
+    # SCAPY SNIFFER IS TOO SLOW
+    #def start_capture(self):
+    #    self.sniffer = AsyncSniffer(iface=INTERFACE, filter=f"ether host {self.TARGET_MAC_ADDRESS} ")
+    #    self.sniffer.start()
+    #    log.info("Capture in progress")
+
+    #def stop_capture(self):
+    #    result = self.sniffer.stop()
+    #    filename = f"{self.trace_name}.pcap"
+    #    filepath = os.path.join(self.trace_path, filename)
+    #    self.capture_file =  filepath
+    #    wrpcap(filepath, result)
+    #    time.sleep(2) # just to be sure the packets are written correctly
+    #    log.info(f"Packets written in {filepath}")
+    #    #print("Done.")
+
     def start_capture(self):
-        self.sniffer = AsyncSniffer(iface=INTERFACE, filter=f"ether host {self.TARGET_MAC_ADDRESS} ")
-        self.sniffer.start()
-        log.info("Capture in progress")
+        self.capture_file = os.path.join(self.trace_path, f"{self.trace_name}.pcap")
+        self.sniffer = subprocess.Popen(['tcpdump', '-i', INTERFACE, '-w', self.capture_file, 'ether', 'host',  self.TARGET_MAC_ADDRESS], stdout=subprocess.PIPE)
+        log.info(f"Capture in progress...")
 
     def stop_capture(self):
-        result = self.sniffer.stop()
-        filename = f"{self.trace_name}.pcap"
-        filepath = os.path.join(self.trace_path, filename)
-        self.capture_file =  filepath
-        wrpcap(filepath, result)
-        time.sleep(2) # just to be sure the packets are written correctly
-        log.info(f"Packets written in {filepath}")
-        #print("Done.")
+        self.sniffer.terminate()
+        log.info(f"Packets written in {self.capture_file}")
 
 
     def download_program(self, program_url):
@@ -227,10 +239,15 @@ def analyse_sample(malware_file, capture_name):
     #     return
     c.stop_program()
     c.get_results() 
-    c.stop_capture() 
+    c.stop_capture()
+    # check if capture is too big, then discard
+    if os.path.getsize(c.capture_file) > MAX_TRACE_SIZE:
+        print("capture file too big, discarding...")
+        shutil.rmtree(c.trace_path)
+        return
     c.write_meta() 
     c.analyse_logs()
-    #parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"), os.path.join(c.trace_path, "logs_errors.txt")) 
+    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
 
 def run_campaign(malware_path):
     """
@@ -267,10 +284,12 @@ def run_campaign(malware_path):
 
 
 def main():
+    revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
     ###### Create a Client object for a specific trace
 
-    #c = Client(TARGET_IP_ADDRESS, trace_name="ping_wget_udp_v2")
-    c = Client(INFECTED_VM_IP_ADDRESS, trace_name="avemaria_61a_lb5")
+    c = Client(INFECTED_VM_IP_ADDRESS, trace_name="wget_repubblica_v8")
+    #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="ping_wget_udp_v2")
+    #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="avemaria_61a_lb5")
     #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="test_createprocess1")
 
     ###### Download the malware
@@ -282,17 +301,19 @@ def main():
     # - https://virusshare.com/
 
     ###### ... or upload the malware
-    c.upload_program('../malwares/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe')
+    #c.upload_program('../malwares/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe')
     #c.upload_program('./tests/create_process/createprocess2.exe')
     
+    for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
+        time.sleep(1)  # Wait some time for collecting the data
     ###### Start the capture
     c.start_capture()
 
     ###### Starting a program
     #c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
-    #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
+    c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
     #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
-    c.start_program("C:/MalwareTraces/uploads/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe", "")
+    #c.start_program("C:/MalwareTraces/uploads/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe", "")
     #c.start_program("C:/MalwareTraces/uploads/createprocess2.exe", '"ping 8.8.8.8"')
 
     ###### Wait some time
@@ -311,10 +332,10 @@ def main():
     # writing meta information about capture parameters
     c.write_meta() 
     # create a clean trace
-    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
+    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"))
 
     ###### Reverting the VM
-    revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+    #revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
 
 
 if __name__ == '__main__':
@@ -322,6 +343,5 @@ if __name__ == '__main__':
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
     #main()
-    #run_campaign("malware_debug//")
-    run_campaign("malware_samples_virussing/")
+    run_campaign("sdb1/malware_samples_virussing/")
     

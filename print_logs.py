@@ -29,8 +29,11 @@ def print_logs(dirname="logs"):
     table.add_column("clean pkts", justify="right", style="green")
     table.add_column("logs errors", justify="right", style="red")
     table.add_column("sanity", style="red")
+    logs_n = 0
+    filled_logs_n = 0
 
     for d in track(os.listdir(dirname), "Analysing data..."):
+        logs_n += 1
         dir_path = os.path.join(dirname, d)
         if os.path.isdir(dir_path):
             clean_file = os.path.join(dir_path, "clean.pcap")
@@ -43,26 +46,30 @@ def print_logs(dirname="logs"):
                 log_lines = read_lines(log_file) 
                 log_error_lines = read_lines(log_file_error) if os.path.isfile(log_file_error) else 0
                 #print(f"{clean_file} {clean_size} \n {log_file} {log_size}")
+                # Sanity checks
                 if log_lines == 0 and clean_packets_number == 0:
                     check = '[bold grey]- '
                 elif (log_lines > clean_packets_number) or \
-                   (log_lines == 0 and clean_packets_number > 0) or \
-                   (clean_packets_number > log_lines * 2.5): 
+                    (log_lines == 0 and clean_packets_number > 0):
                     check = '[bold red]X '
                 else:
                     check = '[green]:heavy_check_mark:'
-                table.add_row(d, str(log_lines), str(clean_packets_number), str(log_error_lines), check)
+                if log_lines > 0:
+                    filled_logs_n += 1
+                    table.add_row(d, str(log_lines), str(clean_packets_number), str(log_error_lines), check)
                 #if log_lines > clean_packets_number:
 
     console = Console()
     console.print(table)
+    console.print(f"Reported {filled_logs_n} runs with at least one packet logged, over {logs_n} malware analyzed")
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("-d", metavar="logs_dir_path", default="logs", help="path to logs dir")
+    #parser.add_argument("-d", metavar="logs_dir_path", default="logs", help="path to logs dir")
+    parser.add_argument("directory", metavar="logs_dir_path", default="logs", help="path to logs dir")
     args = parser.parse_args()
-    print(args.d)
-    return args.d
+    print(args.directory)
+    return args.directory
 
 if __name__ == '__main__':
     dirname = parse_args()
