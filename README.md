@@ -1,18 +1,75 @@
-# WORK IN PROGRESS
-The code still needs cleaning and more implementation
+# MANTIS SCALER
 
-# MalwareTracesPythonServer
-Python server that manages the analysis of network requests made by a specified program 
+This repository contains the code for the Scaler component of the MANTIS framework.
 
-## Usage
-The files in this repository must be placed in the folder `C:\malwareTraces\`
+The code is divided into two parts:
+- **Server**: To be installed on Windows virtual machines (VMs).
+- **Client**: To be installed on a Linux machine, referred to as the "master."
 
-After installing the required dependencies, just start the server
+## Environment Setup Instructions
+
+1. All network traffic from the Windows VMs must pass through the Linux machine, which will be configured as the default gateway.
+2. To ensure proper functionality, Windows Defender must be disabled on the Windows VMs.
+3. VMware vSphere has been used as the virtualization platform.
+4. All the binaries required by the server are already compiled on the Windows VM (Launcher, Driver).
+
+
+## Server Component
+
+The server script, `server.py`, must be executed with administrator privileges on each Windows VM. This script is a Python Flask application that starts a web server, offering APIs for remote management of malware testing operations.
+
+### Configuration
+Before running the server, update the following constants in the script to match your environment:
+
+- `UPLOAD_FOLDER`: Directory where malware samples will be uploaded.
+- `LAUNCHER_EXE`: Path to the Launcher executable.
+- `TESTINGCLIENT_EXE`: Path to the driver executable.
+- `LOGS_FOLDER`: Directory where log files will be stored.
+
+Place all files from this repository in the directory `C:\malwareTraces\`.
+
+After installing the required dependencies, start the server by running the following command in PowerShell:
 ```powershell
 python3.exe .\server.py
 ```
 
-All the binaries required by the server are already compiled.
+## Client Component
+
+On the master machine (Linux), execute the Python script `client.py`. 
+
+### Configuration
+
+1. Create a `.env` file containing the credentials required to access vSphere, which will be used to revert the virtual machine to its snapshot after each malware execution:
+```python
+    USERNAME="foo"
+    PASSWORD="foo"
+```
+2. Configure the parameters at the top of the `client.py` script:
+    - Name of the virtual machine.
+    - IP and MAC addresses used in the network configuration.
+    - Timing parameters for setup and malware execution.
+
+### Execution
+
+The script provides two main execution modes:
+- `main`: For step-by-step execution.
+- `run_campaign`: For batch processing, accepting a directory containing malware executables to process.
+
+### Workflow
+This workflow is implement inside main and run_campaign for all the malware.
+
+1. Revert the virtual machine to its snapshot using `revert_to_current_snapshot`.
+2. Create a client object `Client` specifying the trace name.
+3. Upload a malware executable using the client `upload_program` method.
+4. Start network capture using the client `start_capture` method.
+5. Wait for the malware execution duration.
+6. Stop the driver and generate logs using the client `stop_program` method
+7. Retrieve logs using the client `get_results` method
+8. Stop the network capture using the client `stop_capture` method.
+9. Write metadata using the client `write_meta` method
+10. Cross-reference logs with network captures using the `parse_pcap` function.
+
+
 
 ## API Endpoints
 
