@@ -36,7 +36,7 @@ VM_NAME = "Windows 11 22H2"
 # TOPOLOGY SETTINGS
 INFECTED_VM_IP_ADDRESS = "192.168.1.52"
 INFECTED_VM_PORT = 5000
-LOGS_DIR = "sdb1/logs_win11_06_10"
+LOGS_DIR = "sdb1/logs_win11_21_06"
 INFECTED_VM_MAC_ADDRESS = "00:50:56:8c:8a:4a"
 INTERFACE = "ens35"
 ROUTER_IP_ADDRESS = "192.168.1.1"
@@ -46,6 +46,7 @@ ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
 MALWARE_EXECUTION_TIME = 60*5
 SNAPSHOT_SYNC_TIME = 60
 MAX_TRACE_SIZE = 10e9 # 1GB
+REMOVE_TRACE_AFTER_ANALYSIS = False
 
 class Client:
     def __init__(self, ip=None, port=INFECTED_VM_PORT, mac_address=INFECTED_VM_MAC_ADDRESS, trace_name="foo"):
@@ -113,16 +114,17 @@ class Client:
         curl -X POST -F "file=@/Users/lorenzo/Downloads/tower-e1684341267940.jpg" http://10.0.254.33:5000/upload-program
         """
         assert(os.path.isfile(filename))
-        files = {'file': open(f'{filename}','rb')}
-        log.info(f"Uploading program: {filename}")
-        url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/upload-program"
-        try:
-            r = requests.post(url, files=files, timeout=20)
-        except requests.exceptions.Timeout as e:
-            log.error(f"Upload timeout")
-            raise e
-        #print(r.text)
-        log.info(f"Server answer: {r.status_code}")
+        with open(f'{filename}','rb') as readfile:
+            files = {'file': readfile}
+            log.info(f"Uploading program: {filename}")
+            url = f"http://{self.TARGET_IP_ADDRESS}:{self.TARGET_PORT}/upload-program"
+            try:
+                r = requests.post(url, files=files, timeout=20)
+            except requests.exceptions.Timeout as e:
+                log.error(f"Upload timeout")
+                raise e
+            #print(r.text)
+            log.info(f"Server answer: {r.status_code}")
 
 
 
@@ -177,7 +179,8 @@ class Client:
         log.info(f"Server answer: {r.status_code}")
         filename = f"{self.trace_name}.zip"
         filepath = os.path.join(self.trace_path, filename) 
-        open(filepath, 'wb').write(r.content)
+        with open(filepath, 'wb') as outfile:
+            outfile.write(r.content)
         # unzip 
         with ZipFile(filepath, 'r') as zip: 
             # printing all the contents of the zip file 
@@ -248,6 +251,8 @@ def analyse_sample(malware_file, capture_name):
     c.write_meta() 
     c.analyse_logs()
     parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
+    if REMOVE_TRACE_AFTER_ANALYSIS:
+        os.remove(c.capture_file)
 
 def run_campaign(malware_path):
     """
@@ -278,6 +283,9 @@ def run_campaign(malware_path):
         except Exception as e:
             print(e)
             print(traceback.format_exc())
+            # delete folder in case of exceptions
+            trace_path = os.path.join(LOGS_DIR, filename)
+            shutil.rmtree(trace_path)
             error += 1
             continue # go to next malware
 
@@ -343,5 +351,7 @@ if __name__ == '__main__':
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
     #main()
-    run_campaign("sdb1/malware_samples_virussing/")
+    #run_campaign("sdb1/malware_samples_virussing/")
+    #run_campaign("sdb1/virussign_2024_06_09/")
+    run_campaign("sdb1/vs1/")
     
