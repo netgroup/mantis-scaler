@@ -257,7 +257,6 @@ def analyse_sample(malware_file, capture_name):
 def run_campaign(malware_path):
     """
     Run an analysis for all the malware samples in 'malware_path'
-    TODO: refactor "onlyfiles" to "onlyfans"
     """
     onlyfiles = [f for f in os.listdir(malware_path) if os.path.isfile(os.path.join(malware_path, f))]
     log.info(f"{len(onlyfiles)} files to analyse")
