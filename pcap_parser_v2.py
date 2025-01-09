@@ -2,6 +2,8 @@ from scapy.all import *
 import pandas as pd
 import argparse
 import logging
+import json
+import os
 
 TRACE = "/home/bruno/malware-tracer-agent/sdb1/logs_win11/wget_repubblica_v5/wget_repubblica_v5.pcap"
 LOGS = "/home/bruno/malware-tracer-agent/sdb1/logs_win11/wget_repubblica_v5/logs.txt"
@@ -42,13 +44,13 @@ def parse_args():
         "-t",
         metavar="trace_file_path",
         default=TRACE,
-        help="path to trace file"
+        help="path to trace file or to directory with all traces (for SLIPS)"
         )
     parser.add_argument(
         "-l",
         metavar="logs_file_path",
         default=LOGS,
-        help="path to logs file"
+        help="path to logs file or to active malwares JSON log file (for SLIPS)"
         )
     parser.add_argument(
         "-o",
@@ -61,8 +63,13 @@ def parse_args():
         action='store_true',
         help="print debug logs"
         )
+    parser.add_argument(
+        "--slips",
+        action='store_true',
+        help="parse SLIPS logs"
+        )
     args = parser.parse_args()
-    return args.l, args.t, args.o, args.debug
+    return args.l, args.t, args.o, args.debug, args.slips
 
 
 def read_logs(log_file):
@@ -414,6 +421,92 @@ def parse_pcap(logs_file, trace_file, out_file, dbg=False):
     wrpcap(out_file, trace_out)
 
 
+def parse_slips(in_dir, malware_list):
+    global tcp_conn_list, pkt_list_out
+    tcp_conn_list = list()
+    pkt_list_out = list()
+
+    with open(malware_list, "r") as file:
+        malwares = json.load(file)
+    i = 0
+    for malware in malwares:
+        trace_file = os.path.join(in_dir, malware, f"{malware}.pcap")
+        logs_file = os.path.join(in_dir, malware, "slips_logs/alerts.json")
+        if not os.path.exists(trace_file) or not os.path.exists(logs_file):
+            continue
+        i += 1
+        print(f"\n############### Processing malware #{i} ###############\n")
+        if i == 155:
+            print(f"skipping 155: {malware}")
+            continue
+        out_file = os.path.join(in_dir, malware, "slips.pcap")
+        with open(logs_file, "r") as file:
+            for line in file:
+                if "192.168.1.1" in line or "10.254.0.10" in line:
+                    continue
+                log = json.loads(line)
+                attach = log.get("Attach")
+                if attach is not None:
+                    attach = attach[0]
+                    content = attach.get("Content")
+                    if content is None:
+                        continue
+                if "threat level: high" in content:
+                    Source = log.get("Source")
+                    if Source is None:
+                        print(f"no Source in log: {log}")
+                    elif len(Source) == 1:
+                        print(f"no destination in log from malware {malware}:\n\n{log}")
+                    else:
+                        print(f'port: {log["Source"][1]["Port"][0]}, proto: {log["Source"][1]["Proto"][0]}')
+                    # break
+        # break
+
+
+def parse_pcap_first_pid(logs_file, trace_file, out_file, dbg=False):
+    global tcp_conn_list, pkt_list_out
+
+    tcp_conn_list = list()
+    pkt_list_out = list()
+    pid = None
+
+    if dbg:
+        rootLogger.setLevel(logging.DEBUG)
+    else:
+        rootLogger.setLevel(logging.INFO)
+    logs = read_logs(logs_file)
+    rootLogger.debug(f"##########\nlogs:\n{logs}\n")
+    trace = read_trace(trace_file)
+    rootLogger.debug(f"##########\ntrace:\n{trace}\n")
+    for idx, log in logs.iterrows():
+        # use only first PID
+        if pid is None:
+            pid = log["pid"]
+        elif pid != log["pid"]:
+            continue
+        if log["ip.proto"] == IPPROTO_TCP:
+            rootLogger.debug(f"TCP packet: {log.values}")
+            # find_tcp(log, trace)
+            find_tcp_check_time(log, trace, logs, idx)
+        elif log["ip.proto"] == IPPROTO_UDP:
+            rootLogger.debug(f"UDP packet: {log.values}")
+            # find_udp(log, trace)
+            find_udp_check_time(log, trace, logs, idx)
+        elif log["ip.proto"] == IPPROTO_ICMP:
+            rootLogger.debug(f"SKIPPING ICMP packet:\n{log}")
+            # find_icmp(log, trace)
+        else:
+            rootLogger.debug(f"SKIPPING generic packet: ip.proto = {log['ip.proto']}")
+            # find_ip_generic(log, trace)
+    # sort pkt list by timestamp and make scapy pkt list
+    trace_out = PacketList(sorted(pkt_list_out, key=lambda x: x.time))
+    # write output pcap
+    wrpcap(out_file, trace_out)
+
+
 if __name__ == "__main__":
-    logs_file, trace_file, out_file, dbg = parse_args()
-    parse_pcap(logs_file, trace_file, out_file, dbg)
+    logs_file, trace_file, out_file, dbg, slips = parse_args()
+    if slips:
+        parse_slips(in_dir=trace_file, malware_list=logs_file)
+    else:
+        parse_pcap(logs_file, trace_file, out_file, dbg)
