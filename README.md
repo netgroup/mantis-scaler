@@ -10,7 +10,7 @@ The code is divided into two parts:
 
 1. All network traffic from the Windows VMs must pass through the Linux machine, which will be configured as the default gateway.
 2. To ensure proper functionality, Windows Defender must be disabled on the Windows VMs.
-3. VMware vSphere has been used as the virtualization platform.
+3. Proxmox has been used as the virtualization platform.
 4. All the binaries required by the server are already compiled on the Windows VM (Launcher, Driver).
 
 
@@ -39,10 +39,13 @@ On the master machine (Linux), execute the Python script `client.py`.
 
 ### Configuration
 
-1. Create a `.env` file containing the credentials required to access vSphere, which will be used to revert the virtual machine to its snapshot after each malware execution:
+1. Create a `.env` file containing the credentials required to access Proxmox, which will be used to revert the virtual machine to its snapshot after each malware execution:
 ```python
     USERNAME="foo"
-    PASSWORD="foo"
+    PROXMOX_HOST = "192.168.97.2"
+    TOKEN_NAME = "token_name"
+    TOKEN_VALUE = "token"
+    VM_NAME = "Windows11-test"
 ```
 2. Configure the parameters at the top of the `client.py` script:
     - Name of the virtual machine.
@@ -118,7 +121,6 @@ Get a `logs.zip` containing the log in CSV format.
 ```bash
 curl -XGET 'http://pyserver.ip/get-logs' > result.zip
 ```
-
 
 
 
