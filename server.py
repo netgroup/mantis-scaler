@@ -10,8 +10,8 @@ app = Flask(__name__)
 
 
 UPLOAD_FOLDER = r"C:\malwareTraces\uploads"
-LAUNCHER_EXE = r"C:\Users\bruno\Desktop\Driver\Launcher.exe"
-TESTINGCLIENT_EXE = r"C:\Users\bruno\Desktop\Driver\TestingClient.exe"
+LAUNCHER_EXE = r"C:\Users\bruno\Desktop\Mantis\x64\Release\Launcher.exe"
+TESTINGCLIENT_EXE = r"C:\Users\bruno\Desktop\Mantis\x64\Release\TestingClient.exe"
 LOGS_FOLDER = r"C:\malwareTraces"
 
 
@@ -66,7 +66,7 @@ def start():
     2. 'args' - Optional - Binary args
     curl -i -H "Content-Type: application/json" -XPOST --data '{"program" : "C:/Windows/System32/ping.exe", "args" : "-a -n 3 192.168.122.1"}' http://server.ip/start
     '''
-    #- sc start TraceDriver  #amm
+    #- sc start Mantis  #amm
     #- Launcher -1 <PATH> 
     data = request.get_json(force=True)
     command = data.get('program', '')
@@ -80,9 +80,9 @@ def start():
 
     #print(f"calling start with command {command} and args {args}")
     # launch the driver as administrator
-    # sc start TraceDriver
-    #starting_driver = subprocess.run(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'TraceDriver'])
-    starting_driver = subprocess.run(['sc', 'start', 'TraceDriver'])
+    # sc start Mantis
+    #starting_driver = subprocess.run(['runas', '/noprofile', '/user:Administrator', 'sc', 'start', 'Mantis'])
+    starting_driver = subprocess.run(['sc', 'start', 'Mantis'])
     print("Driver started")
 
     # launch  Launcher -1 malware.exe
@@ -102,9 +102,9 @@ def stop():
     stop_process = subprocess.run([TESTINGCLIENT_EXE, 'stop'] )
     print("Program launched: " + str([TESTINGCLIENT_EXE, 'stop']))
 
-    # sc stop TraceDriver  # as adm
-    #stopping_driver = subprocess.run(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'TraceDriver'])
-    stopping_driver = subprocess.run(['sc', 'stop', 'TraceDriver'])
+    # sc stop Mantis  # as adm
+    #stopping_driver = subprocess.run(['runas', '/noprofile', '/user:Administrator', 'sc', 'stop', 'Mantis'])
+    stopping_driver = subprocess.run(['sc', 'stop', 'Mantis'])
     print("Driver stopped")
 
     return f"Driver stopped", 200
@@ -136,7 +136,7 @@ if __name__ == '__main__':
     assert(os.path.exists(UPLOAD_FOLDER))
     assert(os.path.exists(LOGS_FOLDER))
     assert(os.path.isfile(LAUNCHER_EXE))
-    os.system('w32tm /config /manualpeerlist:"192.168.1.1" /syncfromflags:manual /update')
+    os.system('w32tm /config /manualpeerlist:"10.55.73.254" /syncfromflags:manual /update')
     os.system('net start w32time')
     print("---> You need to run this program as administrator <---")
     app.run(host='0.0.0.0', port=5000)
