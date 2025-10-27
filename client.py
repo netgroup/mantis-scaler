@@ -25,22 +25,23 @@ log.setLevel(logging.INFO)
 
 load_dotenv()  # take environment variables from .env file
 
-# VMWARE SETTINGS
+# VM SETTINGS
 
 #create a .env with
 #USERNAME="foo"
-#PASSWORD="foo"
-VSPHERE_HOST = "pluto.mrt.red"
-VM_NAME = "Windows 11 22H2"
+#PROXMOX_HOST = "192.168.97.2"
+#TOKEN_NAME = "token_name"
+#TOKEN_VALUE = "token"
+#VM_NAME = "Windows11-test"
 
 # TOPOLOGY SETTINGS
-INFECTED_VM_IP_ADDRESS = "192.168.1.52"
+INFECTED_VM_IP_ADDRESS = "10.55.73.100"
 INFECTED_VM_PORT = 5000
 LOGS_DIR = "sdb1/logs_win11_21_06"
-INFECTED_VM_MAC_ADDRESS = "00:50:56:8c:8a:4a"
-INTERFACE = "ens35"
-ROUTER_IP_ADDRESS = "192.168.1.1"
-ROUTER_MAC_ADDRESS = "00:50:56:8c:16:64"
+INFECTED_VM_MAC_ADDRESS = "BC:24:11:70:95:4C"
+INTERFACE = "haznet"
+ROUTER_IP_ADDRESS = "10.55.73.254"
+ROUTER_MAC_ADDRESS = "BC:24:11:8B:3D:B8"
 
 # EXPERIMENT SETTINGS
 MALWARE_EXECUTION_TIME = 60*5
@@ -60,22 +61,6 @@ class Client:
             print(f"Deleting previous instance of {self.trace_path}")
             shutil.rmtree(self.trace_path)
         os.makedirs(self.trace_path, exist_ok=True)
-
-    # SCAPY SNIFFER IS TOO SLOW
-    #def start_capture(self):
-    #    self.sniffer = AsyncSniffer(iface=INTERFACE, filter=f"ether host {self.TARGET_MAC_ADDRESS} ")
-    #    self.sniffer.start()
-    #    log.info("Capture in progress")
-
-    #def stop_capture(self):
-    #    result = self.sniffer.stop()
-    #    filename = f"{self.trace_name}.pcap"
-    #    filepath = os.path.join(self.trace_path, filename)
-    #    self.capture_file =  filepath
-    #    wrpcap(filepath, result)
-    #    time.sleep(2) # just to be sure the packets are written correctly
-    #    log.info(f"Packets written in {filepath}")
-    #    #print("Done.")
 
     def start_capture(self):
         self.capture_file = os.path.join(self.trace_path, f"{self.trace_name}.pcap")
@@ -104,9 +89,6 @@ class Client:
         #print(r.text)
         log.info(f"Server answer: {r.status_code}")
 
-
-
-
     def upload_program(self, filename):
         """
         Upload 'filename' in the server. Place the file in the uploads directory (default: C:\\malwareTraces\\uploads).
@@ -125,8 +107,6 @@ class Client:
                 raise e
             #print(r.text)
             log.info(f"Server answer: {r.status_code}")
-
-
 
     def start_program(self, program, args):
         """
@@ -225,8 +205,6 @@ class Client:
         print(f"\tlogs errors: {logs_errors}")
         parse_pcap(self.log_file, self.capture_file, clean_pcap, logs_errors) 
 
-
-
 def analyse_sample(malware_file, capture_name):
     """
     Do the whole analysis and create the clean trace
@@ -271,7 +249,7 @@ def run_campaign(malware_path):
             os.rename(malware_file_with_path, malware_file_with_path + '.exe')
             malware_file_with_path = malware_file_with_path + '.exe'
         # revert to a clean snapshot
-        revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+        revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"))
 
         for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
             time.sleep(1)  # Wait some time for collecting the data
@@ -288,11 +266,8 @@ def run_campaign(malware_path):
             error += 1
             continue # go to next malware
 
-
-
 def main():
-    revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
-    ###### Create a Client object for a specific trace
+    revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"))
 
     c = Client(INFECTED_VM_IP_ADDRESS, trace_name="wget_repubblica_v8")
     #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="ping_wget_udp_v2")
@@ -317,8 +292,8 @@ def main():
     c.start_capture()
 
     ###### Starting a program
-    #c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
-    c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
+    c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
+    #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
     #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
     #c.start_program("C:/MalwareTraces/uploads/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe", "")
     #c.start_program("C:/MalwareTraces/uploads/createprocess2.exe", '"ping 8.8.8.8"')
@@ -342,15 +317,14 @@ def main():
     parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"))
 
     ###### Reverting the VM
-    #revert_to_current_snapshot(VSPHERE_HOST, os.getenv("USERNAME"), os.getenv("PASSWORD"), 443, VM_NAME)
+    #revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"))
 
 
 if __name__ == '__main__':
     if os.geteuid() != 0:
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
-    #main()
+    main()
     #run_campaign("sdb1/malware_samples_virussing/")
     #run_campaign("sdb1/virussign_2024_06_09/")
-    run_campaign("sdb1/vs1/")
-    
+    #run_campaign("sdb1/vs1/")
