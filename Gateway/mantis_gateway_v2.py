@@ -443,80 +443,11 @@ class TrafficController:
         """
         dos = self.dos_config
 
-        protection_commands = [
+        if dos["enable"] == False:
+            return
 
-            # SYN flood protection - rate limit new TCP connections
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'tcp', '--syn',
-             '-m', 'limit', '--limit', f'{dos["syn_rate_limit"]}/sec',
-             '--limit-burst', '5', '-j', 'ACCEPT'],
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'tcp', '--syn',
-             '-j', 'DROP'],
-
-            # UDP flood protection
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'udp',
-             '-m', 'limit', '--limit', f'{dos["udp_rate_limit"]}/sec',
-             '--limit-burst', '10', '-j', 'ACCEPT'],
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'udp', '-j', 'DROP'],
-
-            # ICMP flood protection
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'icmp',
-             '-m', 'limit', '--limit', f'{dos["icmp_rate_limit"]}/sec',
-             '--limit-burst', '3', '-j', 'ACCEPT'],
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'icmp', '-j', 'DROP'],
-
-            # General TCP connection limit
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'tcp', '--syn',
-             '-m', 'connlimit', '--connlimit-above', str(dos["conn_limit"]),
-             '-j', 'REJECT', '--reject-with', 'tcp-reset'],
-
-            # SSH-specific connection limit
-            ['sudo','iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'tcp', '--dport', '22',
-             '-m', 'connlimit', '--connlimit-above', str(dos["ssh_conn_limit"]),
-             '-j', 'DROP'],
-
-            # Rate limit TCP SYN outbound (nuove connessioni verso Internet)
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'tcp', '--syn',
-             '-m', 'limit', '--limit', f'{dos["syn_rate_limit"]}/sec',
-             '--limit-burst', '100', '-j', 'ACCEPT'],
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'tcp', '--syn', '-j', 'DROP'],
-
-            # Rate limit UDP outbound
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'udp',
-             '-m', 'limit', '--limit', f'{dos["udp_rate_limit"]}/sec',
-             '--limit-burst', '100', '-j', 'ACCEPT'],
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'udp', '-j', 'DROP'],
-
-            # Rate limit ICMP outbound
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'icmp',
-             '-m', 'limit', '--limit', f'{dos["icmp_rate_limit"]}/sec',
-             '--limit-burst', '50', '-j', 'ACCEPT'],
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'icmp', '-j', 'DROP'],
-
-            # Total connection limit outbound
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-m', 'connlimit', '--connlimit-above',
-             str(dos["conn_limit"]),
-             '-j', 'REJECT', '--reject-with', 'tcp-reset'],
-
-            # Per-destination connection tracking
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'tcp', '-m', 'recent', '--name',
-             'OUT_LIMITS', '--set', '-j', 'ACCEPT'],
-            ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'tcp', '-m', 'recent', '--name',
-             'OUT_LIMITS', '--update', '--seconds', '10',
-             '--hitcount', '20', '-j', 'DROP'],
-        ]
         protection_commands = [
             # ===== CHAIN FORWARD - Base Rules =====
-
-            # Accept established and related connections (performance optimization)
-            ['sudo', 'iptables', '-I', 'FORWARD', '1', '-m', 'conntrack',
-             '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT'],
-
-            # Drop only invalid packets (these are genuinely broken)
-            ['sudo', 'iptables', '-A', 'FORWARD', '-m', 'conntrack',
-             '--ctstate', 'INVALID', '-j', 'DROP'],
-
-            # ===== INBOUND RATE LIMITING (da Internet verso LAN) =====
-            # Usa hashlimit per avere un limite PER IP ATTACCANTE, non globale
 
             # SYN flood protection - per-source IP rate limiting
             # Se supera il limite, il pacchetto viene DROPPATO (attacco)
@@ -758,11 +689,11 @@ class InteractiveSetup:
         """
         # Default protection thresholds
         defaults = {
-            'syn_rate_limit': 20,      # SYN packets per second
-            'udp_rate_limit': 30,      # UDP packets per second
-            'icmp_rate_limit': 10,      # ICMP packets per second
-            'conn_limit': 100,          # Concurrent TCP connections
-            'ssh_conn_limit': 5        # Concurrent SSH connections
+            'syn_rate_limit': 0,      # SYN packets per second
+            'udp_rate_limit': 0,      # UDP packets per second
+            'icmp_rate_limit': 0,      # ICMP packets per second
+            'conn_limit': 0,          # Concurrent TCP connections
+            'ssh_conn_limit': 0        # Concurrent SSH connections
         }
 
         # Validate pre-configured settings
@@ -795,6 +726,7 @@ class InteractiveSetup:
         print("─" * 50)
 
         config = {}
+        config["enable"] = True
 
         for key, default in defaults.items():
             while True:
@@ -806,7 +738,10 @@ class InteractiveSetup:
                     if value < 0:
                         print(f"{Colors.RED}✗ Value must be non-negative{Colors.END}")
                         continue
-
+                    if value == 0 and config["enable"] == True:
+                        config["enable"] = False
+                        print(f"{Colors.GREEN}✓ DDos Protection is disable{Colors.END}")
+                        return config
                     config[key] = value
                     print(f"{Colors.GREEN}✓ {key.replace('_', ' ').title()}: {value}{Colors.END}")
                     break
