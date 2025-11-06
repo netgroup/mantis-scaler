@@ -45,13 +45,13 @@ ROUTER_MAC_ADDRESS = "BC:24:11:8B:3D:B8"
 
 # EXPERIMENT SETTINGS
 MALWARE_EXECUTION_TIME = 60*5
-SNAPSHOT_SYNC_TIME = 60
+SNAPSHOT_SYNC_TIME = 120
 MAX_TRACE_SIZE = 10e9 # 1GB
 REMOVE_TRACE_AFTER_ANALYSIS = False
 
 class Client:
     def __init__(self, ip=None, port=INFECTED_VM_PORT, mac_address=INFECTED_VM_MAC_ADDRESS, trace_name="foo"):
-        self.TARGET_IP_ADDRESS = ip 
+        self.TARGET_IP_ADDRESS = ip
         self.TARGET_PORT = port
         self.TARGET_MAC_ADDRESS = mac_address
 
@@ -158,13 +158,13 @@ class Client:
             raise e
         log.info(f"Server answer: {r.status_code}")
         filename = f"{self.trace_name}.zip"
-        filepath = os.path.join(self.trace_path, filename) 
+        filepath = os.path.join(self.trace_path, filename)
         with open(filepath, 'wb') as outfile:
             outfile.write(r.content)
-        # unzip 
-        with ZipFile(filepath, 'r') as zip: 
-            # printing all the contents of the zip file 
-            # zip.printdir() 
+        # unzip
+        with ZipFile(filepath, 'r') as zip:
+            # printing all the contents of the zip file
+            # zip.printdir()
             # extracting files right inside the folder
             for zip_info in zip.infolist():
                 if zip_info.is_dir():
@@ -179,7 +179,7 @@ class Client:
         Write a metafile with some details about the capture
         """
         filename = f"{self.trace_name}_meta.json"
-        filepath = os.path.join(self.trace_path, filename) 
+        filepath = os.path.join(self.trace_path, filename)
         data = {
             'infected_mac_address': self.TARGET_MAC_ADDRESS,
             'infected_ip_address': self.TARGET_IP_ADDRESS,
@@ -203,7 +203,7 @@ class Client:
         print(f"\tcapture file: {self.capture_file} (size: {capture_file_size})")
         print(f"\tclean pcap: {clean_pcap}")
         print(f"\tlogs errors: {logs_errors}")
-        parse_pcap(self.log_file, self.capture_file, clean_pcap, logs_errors) 
+        parse_pcap(self.log_file, self.capture_file, clean_pcap, logs_errors)
 
 def analyse_sample(malware_file, capture_name):
     """
@@ -219,16 +219,16 @@ def analyse_sample(malware_file, capture_name):
     # if not c.stop_program():
     #     return
     c.stop_program()
-    c.get_results() 
+    c.get_results()
     c.stop_capture()
     # check if capture is too big, then discard
     if os.path.getsize(c.capture_file) > MAX_TRACE_SIZE:
         print("capture file too big, discarding...")
         shutil.rmtree(c.trace_path)
         return
-    c.write_meta() 
+    c.write_meta()
     c.analyse_logs()
-    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap")) 
+    parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"))
     if REMOVE_TRACE_AFTER_ANALYSIS:
         os.remove(c.capture_file)
 
@@ -245,14 +245,15 @@ def run_campaign(malware_path):
         print(f"total: {len(onlyfiles)} success: {success} error: {error}")
         log.info(f"analyzing {malware_file_with_path}")
         #print(f"filename: {filename}, extension:{extension}")
-        if not extension.endswith('exe'): 
+        if not extension.endswith('exe'):
             os.rename(malware_file_with_path, malware_file_with_path + '.exe')
             malware_file_with_path = malware_file_with_path + '.exe'
         # revert to a clean snapshot
-        revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"))
+        revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME)
 
-        for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
-            time.sleep(1)  # Wait some time for collecting the data
+        #for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
+        #    time.sleep(1)  # Wait some time for collecting the data
+
         try:
             analyse_sample(malware_file_with_path, filename)
             log.info("analysis done!")
@@ -267,7 +268,7 @@ def run_campaign(malware_path):
             continue # go to next malware
 
 def main():
-    revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"))
+    revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME)
 
     c = Client(INFECTED_VM_IP_ADDRESS, trace_name="wget_repubblica_v8")
     #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="ping_wget_udp_v2")
@@ -285,15 +286,15 @@ def main():
     ###### ... or upload the malware
     #c.upload_program('../malwares/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe')
     #c.upload_program('./tests/create_process/createprocess2.exe')
-    
-    for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
-        time.sleep(1)  # Wait some time for collecting the data
+
+    #for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
+    #    time.sleep(1)  # Wait some time for collecting the data
     ###### Start the capture
     c.start_capture()
 
     ###### Starting a program
-    c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
-    #c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
+    #c.start_program("C:/Windows/System32/ping.exe", "1.1.1.1")
+    c.start_program("C:/Windows/System32/wget.exe", "repubblica.it")
     #c.start_program("C:/Users/bruno/Desktop/ping_wget_ping_udp.bat", "")
     #c.start_program("C:/MalwareTraces/uploads/61a8d6678098ddfa8d1b418cc5d851823d6b09bd5bb4fcf68f0f0797abe61873.exe", "")
     #c.start_program("C:/MalwareTraces/uploads/createprocess2.exe", '"ping 8.8.8.8"')
@@ -304,20 +305,20 @@ def main():
 
     ###### Closing routine
     # close the driver
-    c.stop_program() 
+    c.stop_program()
     # download the log
-    c.get_results() 
+    c.get_results()
     # stopping the capture
-    c.stop_capture() 
-    
+    c.stop_capture()
+
 
     # writing meta information about capture parameters
-    c.write_meta() 
+    c.write_meta()
     # create a clean trace
     parse_pcap(c.log_file, c.capture_file, os.path.join(c.trace_path, "clean.pcap"))
 
     ###### Reverting the VM
-    #revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"))
+    #revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME)
 
 
 if __name__ == '__main__':
