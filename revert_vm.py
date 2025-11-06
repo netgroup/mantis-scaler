@@ -2,6 +2,8 @@ from proxmoxer import ProxmoxAPI
 import sys
 import logging
 import argparse
+from rich.progress import track
+import time
 
 log = logging.getLogger()
 
@@ -58,12 +60,28 @@ def set_current_marker(proxmox, node, vmid, snapname):
             new_desc = (snap.get('description', '') or '') + ' [CURRENT]'
             proxmox.nodes(node).qemu(vmid).snapshot(snapname).config.put(description=new_desc)
 
-def revert_to_snap(proxmox, node, vmid, snapshot, current):
+def is_vm_running(proxmox, node, vmid):
+    st = proxmox.nodes(node).qemu(vmid).status.current.get()
+    return st.get("status") == "running"
+def revert_to_snap(proxmox, node, vmid, snapshot, current, snapshot_sync_max_time = 60):
     # Proxmox uses simple synchronous REST APIs with JSON dictionaries
     log.info(f"Reverting to {snapshot['name']}...")
     proxmox.nodes(node).qemu(vmid).snapshot(snapshot['name']).rollback.post()
-    log.info("Snapshot rollback done. Starting the VM...")
-    proxmox.nodes(node).qemu(vmid).status.start.post()
+    for i in track(range(snapshot_sync_max_time), description="Waiting for snapshot to sync..."):
+        time.sleep(1)
+        if i % 15 == 0 and i > 50:
+            if is_vm_running(proxmox, node, vmid):
+                time.sleep(5)
+                break
+    log.info("Snapshot rollback done. Restart the VM...")
+    proxmox.nodes(node).qemu(vmid).status.reboot.post()
+    for i in track(range(snapshot_sync_max_time), description="Waiting for restart vm..."):
+        time.sleep(1)
+        if i % 15 == 0 and i > 50:
+            if is_vm_running(proxmox, node, vmid):
+                time.sleep(15)
+                break
+
     if not current:
         set_current_marker(proxmox, node, vmid, snapshot['name'])
     log.info("Done.")
@@ -92,7 +110,7 @@ def GetArgs():
     args = parser.parse_args()
     return args
 
-def revert_to_current_snapshot(host, user, password, token_name, vm_name, use_token=True):
+def revert_to_current_snapshot(host, user, password, token_name, vm_name, snapshot_sync_max_time = 120 ,use_token = True):
     """
     For compatibility with older versions, the port parameter has been kept
     """
@@ -102,6 +120,7 @@ def revert_to_current_snapshot(host, user, password, token_name, vm_name, use_to
             proxmox = ProxmoxAPI(host, user=user, token_name=token_name, token_value=password, verify_ssl=False)
         else:
             proxmox = ProxmoxAPI(host, user=user, password=password, verify_ssl=False)
+        proxmox.session.timeout = 20
         vmid, node = get_vm_by_name(proxmox, vm_name)
         snapshots = proxmox.nodes(node).qemu(vmid).snapshot.get()
         log.info("----------------- PRINTING SNAPSHOTS --------------- ")
@@ -112,7 +131,7 @@ def revert_to_current_snapshot(host, user, password, token_name, vm_name, use_to
         current_snap_obj = get_current_snap_obj(snapshots)
         if current_snap_obj:
             log.info("Current snapshot: %s" % current_snap_obj[0]['name'])
-            revert_to_snap(proxmox, node, vmid, current_snap_obj[0], True)
+            revert_to_snap(proxmox, node, vmid, current_snap_obj[0], True, snapshot_sync_max_time)
         else:
             log.error("No current snapshot found. Set marker or use --snapshot.")
             return -1
