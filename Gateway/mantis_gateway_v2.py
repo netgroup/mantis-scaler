@@ -294,7 +294,7 @@ class NetworkDetector:
                         if iface_name != 'lo':
                             interfaces[iface_name] = {
                                 'name': iface_name,
-                                'ip': None,
+                                'ip': self.get_local_ipv4_addresses(),
                                 'state': 'DOWN'
                             }
                             current_iface = iface_name
@@ -320,11 +320,12 @@ class TrafficController:
     """Advanced traffic control manager using Linux tc (traffic control) and iptables."""
 
     def __init__(self, interface: str, config: Dict, dos_config: Dict,
-                 executor: SystemCommandExecutor):
+                 executor: SystemCommandExecutor, ip_limit: Dict):
         self.interface = interface
         self.config = config
         self.dos_config = dos_config
         self.executor = executor
+        self.ip_limit = ip_limit
         self.active_rules = []
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
 
@@ -344,6 +345,9 @@ class TrafficController:
             # Setup DDoS protection rules
             self._setup_dos_protection()
 
+            # Setup ip limit rules
+            self._setup_ip_family_blocking()
+
             print(f"{Colors.GREEN}✓ Traffic control configured{Colors.END}")
             self.logger.info("Traffic control setup completed successfully")
             return True
@@ -358,7 +362,6 @@ class TrafficController:
 
         # Extract configuration parameters
         bandwidth = self.config.get('bandwidth_limit', 20)  # Mbps for restricted traffic
-        unlimited_bw = 1000000  # 1 Tbps for management traffic
         blocked_ports = self.config.get('blocked_ports', [])
 
         self.logger.info(f"Setting up bandwidth control: {bandwidth} Mbps limit, "
@@ -508,6 +511,43 @@ class TrafficController:
 
         self.executor.execute_command_list(protection_commands, ignore_errors=True)
         self.logger.info("DDoS protection rules configured")
+
+    def _setup_ip_family_blocking(self):
+        """
+        Configure IP family blocking for private network ranges.
+
+        Blocks outbound and inbound traffic from specified private IP families
+        to prevent malware communication with local/private networks.
+        """
+        selected_families = self.ip_limit
+        if not selected_families:
+            return
+
+        blocking_commands = []
+
+        self.logger.info(f"Setting up IP family blocking for: {', '.join(selected_families)}")
+
+        blocking_commands.extend([
+             ['sudo', 'iptables', '-I', 'INPUT', '1', '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT']
+        ])
+
+        for ip_family in selected_families:
+            blocking_commands.extend([
+                ['sudo', 'iptables', '-A', 'INPUT', '-s', ip_family, '-j', 'DROP'],
+                ['sudo', 'iptables', '-A', 'FORWARD', '-s', ip_family, '-d', '192.168.0.0/16', '-j', 'DROP'],
+                ['sudo', 'iptables', '-A', 'FORWARD', '-s', ip_family, '-d', '10.0.0.0/8', '-j', 'DROP'],
+                ['sudo', 'iptables', '-A', 'FORWARD', '-s', ip_family, '-d', '172.16.0.0/12', '-j', 'DROP']
+            ])
+
+        # Execute all blocking commands
+        self.executor.execute_command_list(blocking_commands, ignore_errors=True)
+
+        self.logger.info(f"IP family blocking configured for {len(selected_families)} ranges")
+
+        # Print summary
+        print(f"{Colors.GREEN}✓ IP Family Blocking Setup Complete{Colors.END}")
+        print(f"  Blocked ranges: {', '.join(selected_families)}")
+        print(f"  Total rules added: {len(blocking_commands)}")
 
 
 class InteractiveSetup:
@@ -750,6 +790,118 @@ class InteractiveSetup:
                     print(f"{Colors.RED}✗ Enter a valid integer{Colors.END}")
 
         return config
+
+    @staticmethod
+    def select_private_ip_families(pre_selected: Optional[List[str]] = None) -> List[str]:
+        """
+        Interactive private IP family selection for blocking with iptables.
+
+        Private IP ranges (RFC 1918):
+        - 10.0.0.0/8 (Class A): 10.0.0.0 to 10.255.255.255
+        - 172.16.0.0/12 (Class B): 172.16.0.0 to 172.31.255.255
+        - 192.168.0.0/16 (Class C): 192.168.0.0 to 192.168.255.255
+
+        Args:
+            pre_selected: List of pre-selected IP families (optional)
+                         Accepted values: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']
+
+        Returns:
+            List of selected private IP family ranges
+        """
+
+        # Define private IP families with descriptions
+        ip_families = {
+            '10.0.0.0/8': {
+                'description': 'Class A Private Range',
+                'details': '10.0.0.0 - 10.255.255.255 (16,777,216 addresses)',
+                'common_use': 'Large enterprise networks'
+            },
+            '172.16.0.0/12': {
+                'description': 'Class B Private Range',
+                'details': '172.16.0.0 - 172.31.255.255 (1,048,576 addresses)',
+                'common_use': 'Docker networks, medium enterprises'
+            },
+            '192.168.0.0/16': {
+                'description': 'Class C Private Range',
+                'details': '192.168.0.0 - 192.168.255.255 (65,536 addresses)',
+                'common_use': 'Home/small office networks'
+            }
+        }
+
+        selected_families = []
+
+        # Validate and use pre-selected families
+        if pre_selected:
+            valid_families = [ip for ip in pre_selected if ip in ip_families]
+            if valid_families:
+                print(f"{Colors.GREEN}✓ IP families set from parameters:{Colors.END}")
+                for ip in valid_families:
+                    print(f"  • {ip} - {ip_families[ip]['description']}")
+                    selected_families.append(ip)
+                return selected_families
+            else:
+                print(f"{Colors.YELLOW}✗ Invalid pre-selected families, proceeding with manual selection{Colors.END}")
+
+        # Interactive IP family selection
+        print(f"\n{Colors.BOLD}🔒 Private IP Family Selection for Blocking{Colors.END}")
+        print("─" * 70)
+        print(f"{Colors.CYAN}Select which private IP ranges to block:{Colors.END}\n")
+
+        family_list = list(ip_families.keys())
+        selections = {}
+
+        # Display all options
+        for i, (cidr, info) in enumerate(ip_families.items(), 1):
+            selections[str(i)] = cidr
+            print(f"{Colors.CYAN}{i}.{Colors.END} {cidr}")
+            print(f"   {Colors.BOLD}{info['description']}{Colors.END}")
+            print(f"   {info['details']}")
+            print(f"   Common use: {Colors.YELLOW}{info['common_use']}{Colors.END}\n")
+
+        # Interactive selection loop
+        print(f"{Colors.BOLD}Enter choices (comma-separated, e.g., '1,3' or 'all'):{Colors.END}")
+        print(f"{Colors.YELLOW}You can select: 'all' | 'none' | specific numbers{Colors.END}\n")
+
+        while True:
+            try:
+                choice = input(f"{Colors.YELLOW}Your selection: {Colors.END}").strip().lower()
+
+                if choice == 'all':
+                    selected_families = family_list
+                    break
+                elif choice == 'none':
+                    selected_families = []
+                    break
+                else:
+                    # Parse comma-separated choices
+                    choices = [c.strip() for c in choice.split(',')]
+                    selected_families = []
+
+                    for c in choices:
+                        if c in selections:
+                            selected_families.append(selections[c])
+                        else:
+                            selected_families = []
+                            break
+                    if not selected_families and choice:
+                        selected_families = []
+                        break
+                    break
+
+            except (ValueError, KeyboardInterrupt) as e:
+                print(f"\n{Colors.RED}✗ Operation cancelled{Colors.END}")
+                selected_families = []
+                break
+
+        # Display selected families
+        print(f"\n{Colors.GREEN}✓ Selected IP families for blocking:{Colors.END}")
+        if selected_families:
+            for ip in selected_families:
+                print(f"  • {ip_families[ip]['description']}: {ip}")
+        else:
+            print(f"  {Colors.YELLOW}None selected{Colors.END}")
+
+        return selected_families
 
 
 class TrafficMonitor:
@@ -1008,6 +1160,8 @@ class MANTISGateway:
             self.dos_config = InteractiveSetup.select_dos_protection(
                 self.config, self.args_passed)
 
+            self.ip_limit = InteractiveSetup.select_private_ip_families()
+
             # Create system backups
             print(f"\n{Colors.BLUE}💾 Creating System Configuration Backup{Colors.END}")
             self.backup.backup_iptables()
@@ -1015,7 +1169,7 @@ class MANTISGateway:
 
             # Initialize traffic controller
             self.traffic_controller = TrafficController(
-                self.interface, self.config, self.dos_config, self.executor)
+                self.interface, self.config, self.dos_config, self.executor, self.ip_limit)
 
             if not self.traffic_controller.setup_traffic_control():
                 raise Exception("Traffic control setup failed")
