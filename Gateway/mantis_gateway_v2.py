@@ -1090,6 +1090,122 @@ class TrafficMonitor:
         print(f"📥 UDP Sockets: {Colors.PURPLE}{self.stats.get('udp_listen', 0)}{Colors.END}")
 
 
+class BlacklistManager:
+    """Manage dynamic IP/CIDR blacklist from file with hot-reload."""
+
+    def __init__(self, executor: SystemCommandExecutor, blacklist_file: str = "blacklist.txt"):
+        self.executor = executor
+        self.blacklist_file = blacklist_file
+        self.current_blacklist = set()
+        self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
+        self.running = False
+
+    def load_blacklist_from_file(self) -> set:
+        """Load IP/CIDR entries from blacklist file."""
+        entries = set()
+        if not os.path.exists(self.blacklist_file):
+            self.logger.warning(f"Blacklist file not found: {self.blacklist_file}")
+            return entries
+        try:
+            with open(self.blacklist_file, 'r') as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith('#'):
+                        continue
+                    if self._validate_ip_or_cidr(line):
+                        entries.add(line)
+            self.logger.info(f"Loaded {len(entries)} entries from blacklist")
+            return entries
+        except IOError as e:
+            self.logger.error(f"Failed to read blacklist file: {e}")
+            return entries
+
+    @staticmethod
+    def _validate_ip_or_cidr(entry: str) -> bool:
+        """Validate IP address or CIDR notation."""
+        ipv4_pattern = r'^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$'
+        if not re.match(ipv4_pattern, entry):
+            return False
+        if '/' in entry:
+            try:
+                prefix = int(entry.split('/')[1])
+                return 0 <= prefix <= 32
+            except (ValueError, IndexError):
+                return False
+        try:
+            parts = entry.split('/')[0].split('.')
+            return all(0 <= int(octet) <= 255 for octet in parts)
+        except (ValueError, IndexError):
+            return False
+
+    def apply_blacklist_rules(self, entries: set) -> bool:
+        """Apply iptables rules to block blacklisted IPs/CIDRs in FORWARD chain."""
+        if not entries:
+            return True
+        commands = []
+        for entry in entries:
+            commands.append(['sudo', 'iptables', '-A', 'FORWARD', '-s', entry, '-j', 'DROP'])
+            commands.append(['sudo', 'iptables', '-A', 'FORWARD', '-d', entry, '-j', 'DROP'])
+        self.executor.execute_command_list(commands, ignore_errors=True)
+        self.logger.info(f"Applied {len(entries)} blacklist rules {commands}")
+        print(f"{Colors.GREEN}✓ Blacklist: {len(entries)} rules applied{Colors.END}")
+        return True
+
+    def remove_blacklist_rules(self, entries: set) -> bool:
+        """Remove blacklist iptables rules from FORWARD chain."""
+        commands = []
+        for entry in entries:
+            commands.append(['sudo', 'iptables', '-D', 'FORWARD', '-s', entry, '-j', 'DROP'])
+            commands.append(['sudo', 'iptables', '-D', 'FORWARD', '-d', entry, '-j', 'DROP'])
+        self.executor.execute_command_list(commands, ignore_errors=True)
+        self.logger.info(f"Removed {len(entries)} blacklist rules")
+        return True
+
+    def hot_reload_blacklist(self) -> bool:
+        """Check for blacklist changes and reload if needed."""
+        new_blacklist = self.load_blacklist_from_file()
+        added = new_blacklist - self.current_blacklist
+        removed = self.current_blacklist - new_blacklist
+        if not added and not removed:
+            return False
+        if added:
+            self.logger.info(f"Added: {added}")
+            print(f"{Colors.CYAN}📥 New blacklist: {', '.join(added)}{Colors.END}")
+            self.apply_blacklist_rules(added)
+        if removed:
+            self.logger.info(f"Removed: {removed}")
+            print(f"{Colors.YELLOW}📤 Removed: {', '.join(removed)}{Colors.END}")
+            self.remove_blacklist_rules(removed)
+        self.current_blacklist = new_blacklist
+        return True
+
+    def start_monitoring(self, check_interval: int = 30):
+        """Start background monitoring thread."""
+        self.running = True
+        monitor_thread = threading.Thread(target=self._monitor_loop, args=(check_interval,), daemon=True)
+        monitor_thread.start()
+        self.logger.info(f"Blacklist monitoring started (interval: {check_interval}s)")
+
+    def _monitor_loop(self, check_interval: int):
+        """Background loop for periodic blacklist checks."""
+        while self.running:
+            try:
+                self.hot_reload_blacklist()
+                time.sleep(check_interval)
+            except Exception as e:
+                self.logger.error(f"Blacklist monitoring error: {e}")
+                time.sleep(check_interval)
+
+    def stop_monitoring(self):
+        """Stop the monitoring thread."""
+        self.running = False
+
+    def cleanup(self):
+        """Remove all blacklist rules."""
+        if self.current_blacklist:
+            self.remove_blacklist_rules(self.current_blacklist)
+
+
 class MANTISGateway:
     """Main MANTIS Gateway application controller."""
 
@@ -1105,6 +1221,7 @@ class MANTISGateway:
         self.traffic_controller = None
         self.monitor = None
         self.running = False
+        self.blacklist_manager = None
 
         # Setup logging
         self.logger = self._setup_logging()
@@ -1174,6 +1291,15 @@ class MANTISGateway:
             if not self.traffic_controller.setup_traffic_control():
                 raise Exception("Traffic control setup failed")
 
+            print(f"\n{Colors.BLUE}🚫 Initializing Blacklist Manager{Colors.END}")
+            self.blacklist_manager = BlacklistManager(self.executor)
+            initial_blacklist = self.blacklist_manager.load_blacklist_from_file()
+            if initial_blacklist:
+                self.blacklist_manager.current_blacklist = initial_blacklist
+                self.blacklist_manager.apply_blacklist_rules(initial_blacklist)
+                print(f"{Colors.GREEN}✓ Blacklist loaded: {len(initial_blacklist)} entries{Colors.END}")
+            self.blacklist_manager.start_monitoring(check_interval=30)
+
             # Start traffic monitoring
             self.monitor = TrafficMonitor(self.interface, self.executor)
             self.monitor.start_monitoring()
@@ -1232,6 +1358,11 @@ class MANTISGateway:
             print(f"\n{Colors.BOLD}📈 Final Statistics:{Colors.END}")
             print(f"  📦 Total packets processed: {total_packets:,}")
             print(f"  📊 Total bytes transferred: {total_bytes:,}")
+
+        # Stop blacklist manager
+        if self.blacklist_manager:
+                self.blacklist_manager.stop_monitoring()
+                self.blacklist_manager.cleanup()
 
         # Restore original system configurations
         if self.backup.restore_all():
