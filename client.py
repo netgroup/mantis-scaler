@@ -44,8 +44,9 @@ ROUTER_IP_ADDRESS = "10.55.73.254"
 ROUTER_MAC_ADDRESS = "BC:24:11:8B:3D:B8"
 
 # EXPERIMENT SETTINGS
-MALWARE_EXECUTION_TIME = 60*5
+MALWARE_EXECUTION_TIME = 60*1
 SNAPSHOT_SYNC_TIME = 120
+GUEST_BOOT_MAX_TIME = 120
 MAX_TRACE_SIZE = 10e9 # 1GB
 REMOVE_TRACE_AFTER_ANALYSIS = False
 
@@ -249,8 +250,8 @@ def run_campaign(malware_path):
             os.rename(malware_file_with_path, malware_file_with_path + '.exe')
             malware_file_with_path = malware_file_with_path + '.exe'
         # revert to a clean snapshot
-        revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME)
 
+        revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME, GUEST_BOOT_MAX_TIME, True, INFECTED_VM_IP_ADDRESS, INFECTED_VM_PORT)
         #for i in track(range(SNAPSHOT_SYNC_TIME), description="Waiting for snapshot to sync..."):
         #    time.sleep(1)  # Wait some time for collecting the data
 
@@ -268,7 +269,7 @@ def run_campaign(malware_path):
             continue # go to next malware
 
 def main():
-    revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME)
+    revert_to_current_snapshot(os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"), os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"), os.getenv("VM_NAME"), SNAPSHOT_SYNC_TIME, GUEST_BOOT_MAX_TIME, True, INFECTED_VM_IP_ADDRESS, INFECTED_VM_PORT)
 
     c = Client(INFECTED_VM_IP_ADDRESS, trace_name="wget_repubblica_v8")
     #c = Client(INFECTED_VM_IP_ADDRESS, trace_name="ping_wget_udp_v2")
@@ -325,7 +326,7 @@ if __name__ == '__main__':
     if os.geteuid() != 0:
         log.error("You need to have root privileges to run this script.\nPlease try again, this time using 'sudo'. Exiting.")
         exit()
-    main()
+    #main()
     #run_campaign("sdb1/malware_samples_virussing/")
     #run_campaign("sdb1/virussign_2024_06_09/")
-    #run_campaign("sdb1/vs1/")
+    run_campaign("sdb1/vs1/")
