@@ -3,6 +3,7 @@ import sys
 import logging
 import argparse
 from rich.progress import track
+import requests
 import time
 
 log = logging.getLogger()
@@ -60,31 +61,68 @@ def set_current_marker(proxmox, node, vmid, snapname):
             new_desc = (snap.get('description', '') or '') + ' [CURRENT]'
             proxmox.nodes(node).qemu(vmid).snapshot(snapname).config.put(description=new_desc)
 
-def is_vm_running(proxmox, node, vmid):
-    st = proxmox.nodes(node).qemu(vmid).status.current.get()
+
+def is_vm_running(st):
     return st.get("status") == "running"
-def revert_to_snap(proxmox, node, vmid, snapshot, current, snapshot_sync_max_time = 60):
-    # Proxmox uses simple synchronous REST APIs with JSON dictionaries
+
+
+def is_vm_stopped(st):
+    return st.get("status") == "stopped"
+
+
+def revert_to_snap(proxmox, node, vmid, snapshot, current, vm_ip, vm_port,
+                   snapshot_sync_max_time=60, guest_boot_max_time=120):
     log.info(f"Reverting to {snapshot['name']}...")
     proxmox.nodes(node).qemu(vmid).snapshot(snapshot['name']).rollback.post()
-    for i in track(range(snapshot_sync_max_time), description="Waiting for snapshot to sync..."):
+    command_sent = False
+    for i in track(range(snapshot_sync_max_time), description="Waiting for snapshot sync (lock release)..."):
         time.sleep(1)
-        if i % 15 == 0 and i > 50:
-            if is_vm_running(proxmox, node, vmid):
-                time.sleep(5)
-                break
-    log.info("Snapshot rollback done. Restart the VM...")
-    proxmox.nodes(node).qemu(vmid).status.reboot.post()
-    for i in track(range(snapshot_sync_max_time), description="Waiting for restart vm..."):
+        if i % 3 == 0:
+            st = proxmox.nodes(node).qemu(vmid).status.current.get()
+            vm_lock = st.get("lock")
+            if vm_lock:
+                log.debug(f"VM is locked ({vm_lock}). Waiting...")
+                continue
+            log.info("Snapshot rollback complete (lock released).")
+            if is_vm_running(st):
+                log.info("VM is running. Issuing reboot...")
+                proxmox.nodes(node).qemu(vmid).status.reboot.post()
+            else:
+                log.info("VM is stopped. Issuing start...")
+                proxmox.nodes(node).qemu(vmid).status.start.post()
+            command_sent = True
+            break
+    if not command_sent:
+        log.error(f"Timeout: Snapshot rollback did not complete in {snapshot_sync_max_time}s.")
+        return
+    vm_is_running_state = False
+    service_is_ready = False
+    service_url = f"http://{vm_ip}:{vm_port}/"
+    log.info(f"Waiting for VM to boot and service at {service_url} to respond...")
+    for i in track(range(guest_boot_max_time), description="Waiting for VM Boot + HTTP Service..."):
         time.sleep(1)
-        if i % 15 == 0 and i > 50:
-            if is_vm_running(proxmox, node, vmid):
-                time.sleep(15)
-                break
-
+        if i % 3 == 0:
+            if not vm_is_running_state:
+                st = proxmox.nodes(node).qemu(vmid).status.current.get()
+                if is_vm_running(st):
+                    vm_is_running_state = True
+                    log.info("VM is 'running'. Now polling for HTTP service...")
+                else:
+                    continue
+            if vm_is_running_state:
+                try:
+                    requests.get(service_url, timeout=2)
+                    log.info(f"Service at {service_url} is RESPONSIVE.")
+                    service_is_ready = True
+                    break
+                except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+                    log.debug(f"Service at {service_url} not ready ({type(e).__name__}). Retrying...")
+    if not service_is_ready:
+        log.error(f"Timeout: HTTP service at {service_url} did not respond after {guest_boot_max_time}s.")
+        return
     if not current:
         set_current_marker(proxmox, node, vmid, snapshot['name'])
-    log.info("Done.")
+    log.info("Done. VM and HTTP service are ready for operations.")
 
 def get_current_snapshot(proxmox, node, vmid):
     snapshots = proxmox.nodes(node).qemu(vmid).snapshot.get()
@@ -110,7 +148,7 @@ def GetArgs():
     args = parser.parse_args()
     return args
 
-def revert_to_current_snapshot(host, user, password, token_name, vm_name, snapshot_sync_max_time = 120 ,use_token = True):
+def revert_to_current_snapshot(host, user, password, token_name, vm_name, snapshot_sync_max_time = 120, guest_boot_max_time = 120, use_token = True, vm_ip = "10.55.73.100", vm_port = "5000"):
     """
     For compatibility with older versions, the port parameter has been kept
     """
@@ -131,7 +169,7 @@ def revert_to_current_snapshot(host, user, password, token_name, vm_name, snapsh
         current_snap_obj = get_current_snap_obj(snapshots)
         if current_snap_obj:
             log.info("Current snapshot: %s" % current_snap_obj[0]['name'])
-            revert_to_snap(proxmox, node, vmid, current_snap_obj[0], True, snapshot_sync_max_time)
+            revert_to_snap(proxmox, node, vmid, current_snap_obj[0], True, vm_ip, vm_port, snapshot_sync_max_time, guest_boot_max_time)
         else:
             log.error("No current snapshot found. Set marker or use --snapshot.")
             return -1
