@@ -1,0 +1,15 @@
+Set-MpPreference -DisableRealtimeMonitoring $true
+Set-MpPreference -DisableBehaviorMonitoring $true
+Set-MpPreference -DisableScriptScanning $true
+Set-MpPreference -DisableIOAVProtection $true
+Set-MpPreference -DisablePrivacyMode $true
+Set-MpPreference -DisableBlockAtFirstSeen $true
+Set-MpPreference -DisableIntrusionPreventionSystem $true
+Set-MpPreference -DisableRemovableDriveScanning $true
+Set-MpPreference -DisableEmailScanning $true
+Set-MpPreference -MAPSReporting 0
+Set-MpPreference -SubmitSamplesConsent 2
+Set-MpPreference -ScanScheduleDay 0
+Set-MpPreference -ScanScheduleQuickScanTime 0
+Set-MpPreference -SignatureDisableUpdateOnStartupWithoutEngine $true
+Set-MpPreference -EnableSmartScreen 0

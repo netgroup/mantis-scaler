@@ -8,18 +8,15 @@ import sys
 
 app = Flask(__name__)
 
-# --- CONFIGURAZIONE ---
 BASE_DIR = r"C:\malwareTraces"
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 
-# File per la gestione dello stato
 LOCK_FILE = os.path.join(BASE_DIR, "analysis.lock")
 LOG_FILE = os.path.join(BASE_DIR, "logs.txt")
 PID_FILE = os.path.join(BASE_DIR, "pid.txt")
 CRASH_ZIP = os.path.join(BASE_DIR, "crash_logs.zip")
 LOGS_ZIP = os.path.join(BASE_DIR, "logs.zip")
 
-# Binari Mantis
 LAUNCHER_EXE = r"C:\Users\bruno\Desktop\Mantis\x64\Release\Launcher.exe"
 TESTINGCLIENT_EXE = r"C:\Users\bruno\Desktop\Mantis\x64\Release\TestingClient.exe"
 
@@ -27,16 +24,13 @@ def init_server():
     if not os.path.exists(UPLOAD_FOLDER):
         os.makedirs(UPLOAD_FOLDER)
 
-    # 1. Disabilita Firewall
     try:
         subprocess.run("netsh advfirewall set allprofiles state off", shell=True)
-        print("[INIT] Firewall disabilitato.", flush=True)
     except:
         pass
 
-    # 2. Recovery Crash
     if os.path.exists(LOCK_FILE):
-        print("[BOOT] Rilevato riavvio anomalo (BSOD/Crash).", flush=True)
+        print("[BOOT] Anamoly reboot detected (BSOD/Crash).", flush=True)
         if os.path.exists(LOG_FILE):
             try:
                 with zipfile.ZipFile(CRASH_ZIP, 'w', zipfile.ZIP_DEFLATED) as zipf:
@@ -45,7 +39,7 @@ def init_server():
         try: os.remove(LOCK_FILE)
         except: pass
     else:
-        print("[BOOT] Avvio pulito.", flush=True)
+        print("[BOOT] Start.", flush=True)
 
 init_server()
 
@@ -86,23 +80,19 @@ def start():
 
         print(f"[START REQUEST] {command}", flush=True)
 
-        # 1. Crea Lock File
         with open(LOCK_FILE, 'w') as f: f.write(str(time.time()))
 
-        # 2. Sync NTP
         try: subprocess.run(['w32tm', '/resync', '/force'], timeout=3, capture_output=True)
         except: pass
 
-        # 3. Avvio Driver
-        print("[DRIVER] Avvio Mantis...", flush=True)
+        print("[DRIVER] Start Mantis...", flush=True)
         subprocess.run(['sc', 'start', 'Mantis'], capture_output=True)
 
-        # 4. Avvio Malware (Fast Fail Check)
         work_dir = os.path.dirname(command)
         if not work_dir: work_dir = UPLOAD_FOLDER
 
         full_cmd = [LAUNCHER_EXE, '-1', command] + args_list
-        print(f"[EXEC] Comando: {full_cmd}", flush=True)
+        print(f"[EXEC] Comand: {full_cmd}", flush=True)
 
         try:
             proc = subprocess.Popen(full_cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -111,20 +101,20 @@ def start():
             if "CreateProcessA failed" in stdout_data or "errror" in stdout_data or "ERROR" in stdout_data or "not valid Win32" in stdout_data:
                 print(f"[DEBUG] {stdout_data}")
                 raise ValueError('Malware fail')
-            print(f"[SUCCESS] PID Avviato {proc.pid}")
+            print(f"[SUCCESS] PID start {proc.pid}")
 
             print(f"[DEBUG] {stdout_data}")
             try:
                 with open(PID_FILE, 'w') as f:
                     f.write(stdout_data)
                     f.flush()
-                    print(f"[DEBUG] PID scritto su file: {proc.pid}")
+                    print(f"[DEBUG] PID file: {proc.pid}")
             except Exception as e:
-                return f"Errore scrittura PID: {e}", 500
+                return f"Error PID: {e}", 500
             return f"Started PID {proc.pid}", 200
 
         except Exception as e:
-            print(f"[START FAIL] Il processo non può essere avviato {e}", flush=True)
+            print(f"[START FAIL] {e}", flush=True)
 
             if os.path.exists(LOCK_FILE): os.remove(LOCK_FILE)
 
@@ -132,7 +122,6 @@ def start():
                 try: os.remove(command)
                 except: pass
 
-            # Restituiamo ERRORE 500 al client
             return f"Launch Failed: {str(e)}", 500
 
     except Exception as e:
@@ -143,13 +132,10 @@ def start():
 def stop():
     print("[STOP] Stopping analysis...", flush=True)
     try:
-        # Tentativo gentile
         subprocess.run([TESTINGCLIENT_EXE, 'stop'], timeout=5, capture_output=True)
         subprocess.run(['sc', 'stop', 'Mantis'], timeout=5, capture_output=True)
     except:
-        # Se fallisce o va in timeout, non importa.
-        # Rispondiamo OK così il client prosegue col revert.
-        print("[WARN] Stop forzato o timeout driver.", flush=True)
+        print("[WARN] Forced Stop.", flush=True)
 
     if os.path.exists(LOCK_FILE): os.remove(LOCK_FILE)
 

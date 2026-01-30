@@ -2,9 +2,22 @@
 
 This repository contains the code for the Scaler component of the MANTIS framework.
 
-The code is divided into two parts:
-- **Server**: To be installed on Windows virtual machines (VMs).
-- **Client**: To be installed on a Linux machine, referred to as the "master."
+## Repository Structure
+
+The code is organized into two main directories, reflecting the architecture of the analysis environment:
+
+### **1. Gateway (Linux - Master)**
+Designed to run on the Linux machine acting as the "Master" or Gateway.
+
+* **`client/client.py`**: Contains the main orchestration logic to manage experiments and communication with the guests.
+* **`traffic_controller/`**: Network Traffic Controller for Sandbox Environments 
+* **`utility_tool/`**: A collection of auxiliary scripts and helper tools for maintenance and specific tasks.
+
+### **2. Guest_VM (Windows - Victim)**
+Designed to be deployed on the Windows Virtual Machines (VMs).
+
+* **`server.py`**: The agent software that listens for commands from the Gateway.
+* **`installation/`**: Contains all configuration files and scripts required to set up the Windows environment and install dependencies directly.
 
 ## Environment Setup Instructions
 
@@ -21,12 +34,14 @@ The server script, `server.py`, must be executed with administrator privileges o
 ### Configuration
 Before running the server, update the following constants in the script to match your environment:
 
-- `UPLOAD_FOLDER`: Directory where malware samples will be uploaded.
+- `BASE_DIR`: The directory used by the server for all operations (Default: `C:\malwareTraces`).
 - `LAUNCHER_EXE`: Path to the Launcher executable.
 - `TESTINGCLIENT_EXE`: Path to the driver executable.
-- `LOGS_FOLDER`: Directory where log files will be stored.
 
-Place all files from this repository in the directory `C:\malwareTraces\`.
+**Setup:**
+1. Download server.py from this repository .
+2. **Important:** Manually create the `uploads` folder inside the base directory (e.g., `C:\malwareTraces\uploads`) to ensure the server can save received files correctly.
+3. 
 
 After installing the required dependencies, start the server by running the following command in PowerShell:
 ```powershell
