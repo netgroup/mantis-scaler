@@ -35,7 +35,7 @@ The tool is built for cybersecurity researchers and malware analysts who need to
 - **SSH-specific connection throttling**
 
 ### 🚫 Dynamic IP Blacklisting
-- **File-based blacklist configuration** (`/blacklist.txt`)
+- **File-based blacklist configuration** (`/etc/mantis/blacklist.txt`)
 - **IP/CIDR format support** (single IPs and CIDR ranges)
 - **Hot-reload capability** - new entries detected every 30 seconds
 - **Automatic iptables rule application/removal** without restarting
@@ -206,7 +206,7 @@ cat /etc/mantis/blacklist.txt
 
 ## 📋 Blacklist File Format
 
-File: `/blacklist.txt`
+File: `/etc/mantis/blacklist.txt`
 
 ```
 # MANTIS Blacklist Configuration
