@@ -7,6 +7,7 @@ import requests
 import time
 
 log = logging.getLogger()
+log.disabled = True
 
 # Proxmox snapshots are provided as a flat list of dictionaries,
 # without tree structure or nested child snapshots.
@@ -28,7 +29,6 @@ def get_snapshots_by_name_recursively(snapshots, snapname):
         if snapshot['name'] == snapname:
             snap_obj.append(snapshot)
     return snap_obj
-
 
 def get_current_snap_obj(snapshots):
     """
@@ -61,17 +61,14 @@ def set_current_marker(proxmox, node, vmid, snapname):
             new_desc = (snap.get('description', '') or '') + ' [CURRENT]'
             proxmox.nodes(node).qemu(vmid).snapshot(snapname).config.put(description=new_desc)
 
-
 def is_vm_running(st):
     return st.get("status") == "running"
-
 
 def is_vm_stopped(st):
     return st.get("status") == "stopped"
 
-
 def revert_to_snap(proxmox, node, vmid, snapshot, current, vm_ip, vm_port,
-                   snapshot_sync_max_time=60, guest_boot_max_time=120):
+                   snapshot_sync_max_time=120, guest_boot_max_time=120):
     log.info(f"Reverting to {snapshot['name']}...")
     proxmox.nodes(node).qemu(vmid).snapshot(snapshot['name']).rollback.post()
     command_sent = False
@@ -84,6 +81,7 @@ def revert_to_snap(proxmox, node, vmid, snapshot, current, vm_ip, vm_port,
                 log.debug(f"VM is locked ({vm_lock}). Waiting...")
                 continue
             log.info("Snapshot rollback complete (lock released).")
+            time.sleep(7)
             if is_vm_running(st):
                 log.info("VM is running. Issuing reboot...")
                 proxmox.nodes(node).qemu(vmid).status.reboot.post()
@@ -130,21 +128,25 @@ def get_current_snapshot(proxmox, node, vmid):
     if not current_snap_obj:
         log.error("No current snapshot found (marker missing)")
         return None
-    # current_snapshot = "Name: %s; Description: %s; Vmstate: %s" % (
-    #     current_snap_obj[0]['name'],
-    #     current_snap_obj[0].get('description',''),
-    #     current_snap_obj[0].get('vmstate',''))
+
     log.info(f"Virtual machine current snapshot is: {current_snap_obj[0]['name']}")
     return current_snap_obj
+
 
 def GetArgs():
     parser = argparse.ArgumentParser(description='Process args for snapshot revert on Proxmox VM')
     parser.add_argument('-s', '--host', required=True, action='store', help='Remote host to connect to')
-    parser.add_argument('-o', '--port', type=int, default=8006, action='store', help='Port to connect on')
+    parser.add_argument('-o', '--port', type=int, default=8006, action='store', help='Proxmox Port')
     parser.add_argument('-u', '--user', required=True, action='store', help='User name for Proxmox')
-    parser.add_argument('-p', '--password', required=True, action='store', help='Password or API Token')
+    parser.add_argument('-p', '--password', required=True, action='store', help='Password or API Token Value')
     parser.add_argument('-v', '--vm', required=True, action='store', help='VM name')
-    parser.add_argument('-n', '--snapshot', required=False, action='store', help='Snapshot name')
+    parser.add_argument('-n', '--snapshot', required=False, action='store', help='Specific Snapshot name (optional)')
+    parser.add_argument('--token-name', required=False, action='store', help='Token Name (e.g. root@pam!tokenid)',
+                        default=None)
+    parser.add_argument('--use-token', action='store_true', help='Set this flag to use Token Auth instead of Password')
+    parser.add_argument('--vm-ip', default="10.55.73.100", help='IP of the Guest VM for health check')
+    parser.add_argument('--vm-port', default=5000, type=int, help='Port of the service on Guest VM')
+
     args = parser.parse_args()
     return args
 
@@ -181,22 +183,39 @@ def revert_to_current_snapshot(host, user, password, token_name, vm_name, snapsh
 
 def main():
     args = GetArgs()
+
+    log.disabled = False
+    logging.basicConfig(level=logging.INFO)
+
     try:
         if args.snapshot:
-            if args.token_name:
-                proxmox = ProxmoxAPI(args.host, user=args.user, token_value=args.password, token_name=args.token, use_token=args.usetoken)
+            proxmox = None
+            if args.use_token and args.token_name:
+                proxmox = ProxmoxAPI(args.host, user=args.user, token_name=args.token_name, token_value=args.password,
+                                     verify_ssl=False)
             else:
                 proxmox = ProxmoxAPI(args.host, user=args.user, password=args.password, verify_ssl=False)
+
             vmid, node = get_vm_by_name(proxmox, args.vm)
             snapshots = proxmox.nodes(node).qemu(vmid).snapshot.get()
             snap_obj = get_snapshots_by_name_recursively(snapshots, args.snapshot)
+
             if snap_obj:
-                revert_to_snap(proxmox, node, vmid, snap_obj[0], True)
+                revert_to_snap(proxmox, node, vmid, snap_obj[0], True, args.vm_ip, args.vm_port)
             else:
                 log.error("Snapshot not found: %s" % args.snapshot)
                 return -1
         else:
-            revert_to_current_snapshot(args.host, args.user, args.token, args.password, int(args.port), args.vm)
+            revert_to_current_snapshot(
+                host=args.host,
+                user=args.user,
+                password=args.password,  
+                token_name=args.token_name, 
+                vm_name=args.vm,
+                use_token=args.use_token, 
+                vm_ip=args.vm_ip,
+                vm_port=args.vm_port
+            )
         return 0
     except Exception as e:
         log.error(f"Error in main: {e}")
