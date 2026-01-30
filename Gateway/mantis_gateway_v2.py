@@ -10,7 +10,6 @@ Author: MANTIS Team
 License: MIT
 Version: 2.0.0
 """
-
 import os
 import re
 import sys
@@ -27,8 +26,6 @@ import argparse
 TIMES_TEMP = 30
 
 class Colors:
-    """ANSI color codes for terminal output formatting."""
-
     RED = '\033[91m'
     GREEN = '\033[92m'
     YELLOW = '\033[93m'
@@ -169,7 +166,7 @@ class SystemBackup:
         Returns:
             True if restore successful, False otherwise
         """
-        print(f"\n{Colors.YELLOW}🔄 Restoring original configurations...{Colors.END}")
+        print(f"\n{Colors.YELLOW} Restoring original configurations...{Colors.END}")
         success = True
 
         # Restore iptables rules
@@ -336,7 +333,7 @@ class TrafficController:
         Returns:
             True if setup successful, False otherwise
         """
-        print(f"\n{Colors.BLUE}⚙️ Configuring traffic control on {self.interface}...{Colors.END}")
+        print(f"\n{Colors.BLUE}⚙ Configuring traffic control on {self.interface}...{Colors.END}")
 
         try:
             # Setup hierarchical bandwidth control
@@ -453,7 +450,6 @@ class TrafficController:
             # ===== CHAIN FORWARD - Base Rules =====
 
             # SYN flood protection - per-source IP rate limiting
-            # Se supera il limite, il pacchetto viene DROPPATO (attacco)
             ['sudo', 'iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'tcp', '--syn',
              '-m', 'hashlimit', '--hashlimit-name', 'syn_flood_in',
              '--hashlimit-above', f'{dos["syn_rate_limit"]}/sec',
@@ -467,8 +463,7 @@ class TrafficController:
              '--hashlimit-burst', '3', '--hashlimit-mode', 'srcip',
              '--hashlimit-srcmask', '32', '-j', 'DROP'],
 
-            # TCP connection limit - blocca solo NUOVE connessioni oltre il limite
-            # da singoli IP (non blocca connessioni esistenti)
+            # TCP connection limit
             ['sudo', 'iptables', '-A', 'FORWARD', '-i', self.interface, '-p', 'tcp', '--syn',
              '-m', 'connlimit', '--connlimit-above', str(dos["conn_limit"]),
              '--connlimit-mask', '32', '-j', 'DROP'],
@@ -478,32 +473,30 @@ class TrafficController:
              '--dport', '22', '-m', 'connlimit', '--connlimit-above',
              str(dos["ssh_conn_limit"]), '--connlimit-mask', '32', '-j', 'DROP'],
 
-            # ===== OUTBOUND RATE LIMITING (da LAN verso Internet) =====
-            # Protezione soft contro malware/bot sulla LAN
+            # ===== OUTBOUND RATE LIMITING (from LAN to Internet) =====
 
-            # SYN rate limit per IP LAN (per-client, non globale)
-            # Questo limita client aggressivi ma NON blocca completamente
+            # SYN rate limit
             ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'tcp', '--syn',
              '-m', 'hashlimit', '--hashlimit-name', 'syn_flood_out',
              '--hashlimit-above', f'{dos["syn_rate_limit"]}/sec', '--hashlimit-burst', '100',
              '--hashlimit-mode', 'srcip', '--hashlimit-srcmask', '32',
              '-j', 'DROP'],
 
-            # UDP rate limit per IP LAN (DDoS botnet protection)
+            # UDP rate limit (DDoS botnet protection)
             ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'udp',
              '-m', 'hashlimit', '--hashlimit-name', 'udp_flood_out',
              '--hashlimit-above', f'{dos["udp_rate_limit"]}/sec',
              '--hashlimit-burst', '100', '--hashlimit-mode', 'srcip',
              '--hashlimit-srcmask', '32', '-j', 'DROP'],
 
-            # ICMP rate limit per IP LAN
+            # ICMP rate limit
             ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface, '-p', 'icmp',
              '-m', 'hashlimit', '--hashlimit-name', 'icmp_flood_out',
              '--hashlimit-above', f'{dos["icmp_rate_limit"]}/sec',
              '--hashlimit-burst', '50', '--hashlimit-mode', 'srcip',
              '--hashlimit-srcmask', '32', '-j', 'DROP'],
 
-            # Connection limit per IP LAN (prevent resource exhaustion)
+            # Connection limit (prevent resource exhaustion)
             ['sudo', 'iptables', '-A', 'FORWARD', '-o', self.interface,
              '-m', 'connlimit', '--connlimit-above', str(dos["conn_limit"]),
              '--connlimit-mask', '32', '--connlimit-saddr', '-j', 'DROP'],
@@ -598,7 +591,7 @@ class InteractiveSetup:
                   f"proceeding with manual selection{Colors.END}")
 
         # Interactive interface selection
-        print(f"\n{Colors.BOLD}📡 Network Interface Selection{Colors.END}")
+        print(f"\n{Colors.BOLD}  Network Interface Selection{Colors.END}")
         print("─" * 50)
 
         interface_list = list(interfaces.keys())
@@ -687,7 +680,7 @@ class InteractiveSetup:
                 print(f"{Colors.RED}✗ Enter a valid number{Colors.END}")
 
         # Port blocking configuration
-        print(f"\n{Colors.CYAN}🚫 Port Blocking Configuration{Colors.END}")
+        print(f"\n{Colors.CYAN} Port Blocking Configuration{Colors.END}")
         print("Common malware ports: 22 (SSH), 23 (Telnet), 1433 (SQL), 3389 (RDP)")
 
         blocked_input = input(
@@ -700,7 +693,7 @@ class InteractiveSetup:
                 valid_ports = [p for p in ports if 0 < p < 65536]
 
                 if len(valid_ports) != len(ports):
-                    print(f"{Colors.YELLOW}⚠️ Some invalid ports were filtered out{Colors.END}")
+                    print(f"{Colors.YELLOW}⚠ Some invalid ports were filtered out{Colors.END}")
 
                 config['blocked_ports'] = valid_ports
                 print(f"{Colors.GREEN}✓ Blocked ports: {valid_ports}{Colors.END}")
@@ -762,7 +755,7 @@ class InteractiveSetup:
                     print(f"{Colors.YELLOW}✗ Invalid DDoS configuration format{Colors.END}")
 
         # Interactive configuration
-        print(f"\n{Colors.BOLD}🛡️ DDoS Protection Configuration{Colors.END}")
+        print(f"\n{Colors.BOLD}🛡 DDoS Protection Configuration{Colors.END}")
         print("─" * 50)
 
         config = {}
@@ -843,7 +836,7 @@ class InteractiveSetup:
                 print(f"{Colors.YELLOW}✗ Invalid pre-selected families, proceeding with manual selection{Colors.END}")
 
         # Interactive IP family selection
-        print(f"\n{Colors.BOLD}🔒 Private IP Family Selection for Blocking{Colors.END}")
+        print(f"\n{Colors.BOLD} Private IP Family Selection for Blocking{Colors.END}")
         print("─" * 70)
         print(f"{Colors.CYAN}Select which private IP ranges to block:{Colors.END}\n")
 
@@ -996,13 +989,10 @@ class TrafficMonitor:
             'tx_packets': tx_packets
         }
 
-    def delta_bytes(self, curr: int, prev: int, max_uint64=2**64) -> int:
+    def delta_bytes(self, curr: int, prev: int, max_uint64=2 ** 64) -> int:
         """ Calculate the difference between two 64-bit network byte counters,
         correctly handling wrap-around (overflow) of the counter."""
-        diff = curr - prev
-        if diff < 0:
-            diff += max_uint
-        return diff
+        return (curr - prev) % max_uint64
 
     def _update_interface_stats(self):
         """Update interface transfer statistics."""
@@ -1066,17 +1056,17 @@ class TrafficMonitor:
 
         print(f"\n{Colors.BOLD}📊 MANTIS Gateway Stats last {TIMES_TEMP}s{Colors.END}")
         print("─" * 40)
-        print(f"🔗 Interface: {Colors.CYAN}{self.interface}{Colors.END}")
-        print(f"⏱️ Uptime: {Colors.GREEN}{uptime // 3600:02d}:{(uptime % 3600) // 60:02d}:{uptime % 60:02d}{Colors.END}")
+        print(f" Interface: {Colors.CYAN}{self.interface}{Colors.END}")
+        print(f"⏱ Uptime: {Colors.GREEN}{uptime // 3600:02d}:{(uptime % 3600) // 60:02d}:{uptime % 60:02d}{Colors.END}")
 
         total_packets = stats.get('tx_packets', 0) + stats.get('rx_packets', 0)
         total_bytes = stats.get('tx_bytes_transferred', 0) + stats.get('rx_bytes_transferred', 0)
 
-        print(f"📦 Packets TX: {Colors.YELLOW}{stats.get('tx_packets', 0):,}{Colors.END} "
+        print(f" Packets TX: {Colors.YELLOW}{stats.get('tx_packets', 0):,}{Colors.END} "
               f"RX: {Colors.YELLOW}{stats.get('rx_packets', 0):,}{Colors.END} "
               f"Total: {Colors.YELLOW}{total_packets:,}{Colors.END}")
 
-        print(f"📊 Bytes TX: {Colors.PURPLE}{stats.get('tx_bytes_transferred', 0):,}{Colors.END} "
+        print(f" Bytes TX: {Colors.PURPLE}{stats.get('tx_bytes_transferred', 0):,}{Colors.END} "
               f"RX: {Colors.PURPLE}{stats.get('rx_bytes_transferred', 0):,}{Colors.END} "
               f"Total: {Colors.PURPLE}{total_bytes:,}{Colors.END}")
 
@@ -1084,10 +1074,10 @@ class TrafficMonitor:
         """Print network connection statistics."""
         print(f"\n{Colors.BOLD}🌐 Gateway Connection Statistics{Colors.END}")
         print("─" * 40)
-        print(f"🔗 Interface: {Colors.CYAN}{self.interface}{Colors.END}")
-        print(f"📡 TCP Established: {Colors.GREEN}{self.stats.get('tcp_established', 0)}{Colors.END}")
-        print(f"👂 TCP Listening: {Colors.YELLOW}{self.stats.get('tcp_listen', 0)}{Colors.END}")
-        print(f"📥 UDP Sockets: {Colors.PURPLE}{self.stats.get('udp_listen', 0)}{Colors.END}")
+        print(f" Interface: {Colors.CYAN}{self.interface}{Colors.END}")
+        print(f" TCP Established: {Colors.GREEN}{self.stats.get('tcp_established', 0)}{Colors.END}")
+        print(f" TCP Listening: {Colors.YELLOW}{self.stats.get('tcp_listen', 0)}{Colors.END}")
+        print(f" UDP Sockets: {Colors.PURPLE}{self.stats.get('udp_listen', 0)}{Colors.END}")
 
 
 class BlacklistManager:
@@ -1170,11 +1160,11 @@ class BlacklistManager:
             return False
         if added:
             self.logger.info(f"Added: {added}")
-            print(f"{Colors.CYAN}📥 New blacklist: {', '.join(added)}{Colors.END}")
+            print(f"{Colors.CYAN} New blacklist: {', '.join(added)}{Colors.END}")
             self.apply_blacklist_rules(added)
         if removed:
             self.logger.info(f"Removed: {removed}")
-            print(f"{Colors.YELLOW}📤 Removed: {', '.join(removed)}{Colors.END}")
+            print(f"{Colors.YELLOW} Removed: {', '.join(removed)}{Colors.END}")
             self.remove_blacklist_rules(removed)
         self.current_blacklist = new_blacklist
         return True
@@ -1252,7 +1242,7 @@ class MANTISGateway:
             signum: Signal number
             frame: Current stack frame
         """
-        print(f"\n{Colors.YELLOW}🛑 Received termination signal ({signum})...{Colors.END}")
+        print(f"\n{Colors.YELLOW} Received termination signal ({signum})...{Colors.END}")
         self.logger.info(f"Termination signal received: {signum}")
         self.shutdown()
 
@@ -1280,7 +1270,7 @@ class MANTISGateway:
             self.ip_limit = InteractiveSetup.select_private_ip_families()
 
             # Create system backups
-            print(f"\n{Colors.BLUE}💾 Creating System Configuration Backup{Colors.END}")
+            print(f"\n{Colors.BLUE} Creating System Configuration Backup{Colors.END}")
             self.backup.backup_iptables()
             self.backup.backup_tc([self.interface])
 
@@ -1291,7 +1281,7 @@ class MANTISGateway:
             if not self.traffic_controller.setup_traffic_control():
                 raise Exception("Traffic control setup failed")
 
-            print(f"\n{Colors.BLUE}🚫 Initializing Blacklist Manager{Colors.END}")
+            print(f"\n{Colors.BLUE} Initializing Blacklist Manager{Colors.END}")
             self.blacklist_manager = BlacklistManager(self.executor)
             initial_blacklist = self.blacklist_manager.load_blacklist_from_file()
             if initial_blacklist:
@@ -1306,13 +1296,13 @@ class MANTISGateway:
 
             # Start main operation loop
             self.running = True
-            print(f"\n{Colors.GREEN}🚀 MANTIS Gateway 2.0 ACTIVE{Colors.END}")
+            print(f"\n{Colors.GREEN} MANTIS Gateway 2.0 ACTIVE{Colors.END}")
             print(f"{Colors.CYAN}Press Ctrl+C to stop and restore system{Colors.END}")
 
             self._main_loop()
 
         except KeyboardInterrupt:
-            print(f"\n{Colors.YELLOW}👋 User interruption{Colors.END}")
+            print(f"\n{Colors.YELLOW} User interruption{Colors.END}")
 
         except Exception as e:
             print(f"\n{Colors.RED}✗ Critical error: {e}{Colors.END}")
@@ -1356,8 +1346,8 @@ class MANTISGateway:
             total_bytes = final_stats.get('tx_bytes_transferred', 0) + final_stats.get('rx_bytes_transferred', 0)
 
             print(f"\n{Colors.BOLD}📈 Final Statistics:{Colors.END}")
-            print(f"  📦 Total packets processed: {total_packets:,}")
-            print(f"  📊 Total bytes transferred: {total_bytes:,}")
+            print(f"   Total packets processed: {total_packets:,}")
+            print(f"   Total bytes transferred: {total_bytes:,}")
 
         # Stop blacklist manager
         if self.blacklist_manager:
@@ -1366,11 +1356,11 @@ class MANTISGateway:
 
         # Restore original system configurations
         if self.backup.restore_all():
-            print(f"\n{Colors.GREEN}✅ System restored successfully{Colors.END}")
+            print(f"\n{Colors.GREEN} System restored successfully{Colors.END}")
         else:
-            print(f"\n{Colors.YELLOW}⚠️ Some restoration issues occurred{Colors.END}")
+            print(f"\n{Colors.YELLOW}⚠ Some restoration issues occurred{Colors.END}")
 
-        print(f"{Colors.CYAN}👋 MANTIS Gateway 2.0 shutdown complete!{Colors.END}")
+        print(f"{Colors.CYAN} MANTIS Gateway 2.0 shutdown complete!{Colors.END}")
         self.logger.info("MANTIS Gateway shutdown completed")
 
 
@@ -1427,7 +1417,7 @@ Configuration file format (JSON):
             print(f"{Colors.YELLOW}Proceeding with interactive setup{Colors.END}")
 
     elif args.config:
-        print(f"{Colors.YELLOW}⚠️ Configuration file '{args.config}' not found{Colors.END}")
+        print(f"{Colors.YELLOW}⚠ Configuration file '{args.config}' not found{Colors.END}")
         print(f"{Colors.YELLOW}Proceeding with interactive setup{Colors.END}")
 
     # Run the gateway
