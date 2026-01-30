@@ -385,18 +385,6 @@ MANTIS_LOG_LEVEL=DEBUG sudo python3 mantis_gateway_v2.py
 
 ---
 
-## 📜 License
-
-MIT License - See LICENSE file for details
-
----
-
-## 👥 Contributing
-
-For bug reports, feature requests, or contributions, please contact the MANTIS Team.
-
----
-
 ## 📚 References
 
 - HTB (Hierarchical Token Bucket): https://www.lartc.org/howto/lartc.qdisc.html
