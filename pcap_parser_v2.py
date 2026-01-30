@@ -103,7 +103,7 @@ def check_pkt_eq_log(pkt, log, icmp_reply_seq=False):
         # generic
         rootLogger.debug("generic packet (not TCP or UDP), skipping...")
         return False
-    
+
 
 def find_pkt(log, trace):
     # get first packet in trace from timestamp
@@ -118,8 +118,8 @@ def find_pkt(log, trace):
             return -1
         if check_pkt_eq_log(trace[idx], log):
             return idx
-    # end of trace reached
-    rootLogger.warning(f"not found. log: {log['tstamp']}, cur pkt in trace: {trace[idx].time}")
+        # end of trace reached
+        rootLogger.warning(f"not found. log: {log['tstamp']}, cur pkt in trace: {trace[idx].time}")
     return -1
 
 def find_pkt_close(tstamp, trace):
@@ -145,7 +145,7 @@ def compare_tcp_conn(pkt, conn):
         dport = pkt[TCP].dport
     else:
         return False
-    
+
     return (
         (sadd == conn["sock1"]["ip"] and
          sport == conn["sock1"]["port"] and
@@ -171,7 +171,7 @@ def compare_udp_conn(pkt, conn):
         dport = pkt[UDP].dport
     else:
         return False
-    
+
     return (
         (sadd == conn["sock1"]["ip"] and
          sport == conn["sock1"]["port"] and
@@ -285,7 +285,7 @@ def find_tcp_check_time(log, trace, logs, log_idx):
         # not found
         return
     rootLogger.debug(f"first packet found at index {first_pkt_idx}")
-    
+
     # check if there is CLOSE logged and in case take timestamp
     close_tstamp = -1
     for idx in range(log_idx + 1, len(logs)):
@@ -346,7 +346,7 @@ def find_udp_check_time(log, trace, logs, log_idx):
         return
     rootLogger.debug(f"first packet found at index {first_pkt_idx}")
     rootLogger.debug(trace[first_pkt_idx].time)
-    
+
     # check if there is CLOSE logged and in case take timestamp
     close_tstamp = -1
     for idx in range(log_idx + 1, len(logs)):
@@ -365,13 +365,26 @@ def find_udp_check_time(log, trace, logs, log_idx):
         last_pkt_idx = find_pkt_close(close_tstamp, trace)
     rootLogger.debug(f"last packet index has to be lower than {last_pkt_idx}")
 
-    # UDP connection
+    pkt = trace[first_pkt_idx]
+
+    if IP in pkt:
+        ip_src = pkt[IP].src
+        ip_dst = pkt[IP].dst
+    elif IPv6 in pkt:
+        ip_src = pkt[IPv6].src
+        ip_dst = pkt[IPv6].dst
+    else:
+        # Se non è né IPv4 né IPv6 (es. ARP), saltiamo il pacchetto o logghiamo
+        print(f"  Salto pacchetto non-IP all'indice {first_pkt_idx}: {pkt.summary()}")
+        return
+
     conn = {
-        "sock1": {"ip": trace[first_pkt_idx][IP].src,
-                  "port": trace[first_pkt_idx][UDP].sport},
-        "sock2": {"ip": trace[first_pkt_idx][IP].dst,
-                  "port": trace[first_pkt_idx][UDP].dport}
+        "sock1": {"ip": ip_src,
+                  "port": pkt[UDP].sport},
+        "sock2": {"ip": ip_dst,
+                  "port": pkt[UDP].dport}
     }
+
     pkt_idx_list = list()
     for idx in range(first_pkt_idx, last_pkt_idx + 1):
         if compare_udp_conn(trace[idx], conn):
@@ -510,3 +523,4 @@ if __name__ == "__main__":
         parse_slips(in_dir=trace_file, malware_list=logs_file)
     else:
         parse_pcap(logs_file, trace_file, out_file, dbg)
+bruno@gruno-gw:~/mantis-s
