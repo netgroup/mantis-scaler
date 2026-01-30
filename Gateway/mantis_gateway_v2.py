@@ -1054,7 +1054,7 @@ class TrafficMonitor:
         stats = self.get_stats()
         uptime = stats.get('uptime_seconds', 0)
 
-        print(f"\n{Colors.BOLD}📊 MANTIS Gateway Stats last {TIMES_TEMP}s{Colors.END}")
+        print(f"\n{Colors.BOLD} MANTIS Gateway Stats last {TIMES_TEMP}s{Colors.END}")
         print("─" * 40)
         print(f" Interface: {Colors.CYAN}{self.interface}{Colors.END}")
         print(f"⏱ Uptime: {Colors.GREEN}{uptime // 3600:02d}:{(uptime % 3600) // 60:02d}:{uptime % 60:02d}{Colors.END}")
@@ -1082,14 +1082,27 @@ class TrafficMonitor:
 
 class BlacklistManager:
     """Manage dynamic IP/CIDR blacklist from file with hot-reload."""
-
-    def __init__(self, executor: SystemCommandExecutor, blacklist_file: str = "blacklist.txt"):
+    
+    def __init__(self, executor: SystemCommandExecutor, blacklist_file: str = "/etc/mantis/blacklist.txt"):
+        directory = os.path.dirname(self.blacklist_file)
+        if directory:
+            try:
+                os.makedirs(directory, exist_ok=True)
+            except OSError as e:
+                self.logger.error(f"Failed to create directory {directory}: {e}")
+        if not os.path.exists(self.blacklist_file):
+            try:
+                with open(self.blacklist_file, 'a'):
+                    pass 
+                self.logger.info(f"Created empty blacklist file: {self.blacklist_file}")
+            except OSError as e:
+                self.logger.error(f"Failed to create file {self.blacklist_file}: {e}")        
         self.executor = executor
         self.blacklist_file = blacklist_file
         self.current_blacklist = set()
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
         self.running = False
-
+    
     def load_blacklist_from_file(self) -> set:
         """Load IP/CIDR entries from blacklist file."""
         entries = set()
