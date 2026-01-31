@@ -6,35 +6,36 @@ This repository contains the code for the Scaler component of the MANTIS framewo
 
 The code is organized into two main directories, reflecting the architecture of the analysis environment:
 
-### **1. Gateway (Linux - Master)**
+### **Gateway (Linux - Master)**
 Designed to run on the Linux machine acting as the "Master" or Gateway.
 
 * **`client/`**: Contains the main orchestration logic.
-* **`traffic_controller/`**: Network Traffic Controller for Sandbox Environments 
-> 📘 **Documentation:** Please refer to the [Traffic Network Guide](Gateway/traffic_controller/README.md) for detailed setup instructions.
+* **`traffic_controller/`**: Network Traffic Controller for Sandbox Environments
+   
+    > **Documentation:** Please refer to the [Traffic Network Guide](Gateway/traffic_controller/README.md) for detailed setup instructions.
 
-### **2. Guest_VM (Windows - Victim)**
+### **Guest_VM (Windows - Victim)**
 Designed to be deployed on the Windows Virtual Machines (VMs).
 
 * **`server.py`**: The agent software that listens for commands from the Gateway.
 * **`conf/`**: Contains all configuration files.
 
 ## **1. Gateway:** Environment Setup Instructions
-### **Installation & Setup**
+#### **Installation & Setup**
 * **Copy Files:** Download **all** files from the repository folder `gateway` to your Linux machine.
 * **Install Dependencies:** 
 ```bash
     pip install -r requirements.txt
 ```
-### **Configuration**
-1. Create a `.env` file in the root directory of the script. These credentials are required to access the Proxmox API for reverting VMs to their clean snapshots after every analysis.
+#### **Configuration**
+1.1. Create a `.env` file in the root directory of the script. These credentials are required to access the Proxmox API for reverting VMs to their clean snapshots after every analysis.
 ```python
     USERNAME="foo@pam"
     PROXMOX_HOST = "192.168.97.2"
     TOKEN_NAME = "your_token_name"
     TOKEN_VALUE = "your_token_secret"
 ```
-2. **Global Parameters (Script Header)**
+1.2. **Global Parameters (Script Header)**
 Configure the parameters at the top of the `client.py` script:
     - `MAX_RETRIES`: The maximum number of consecutive attempts a single Virtual Machine will make to process a specific malware sample (or revert its snapshot) before declaring a local failure.
     - `MAX_GLOBAL_RETRIES`: The maximum total number of attempts allowed for a specific malware sample across the entire pool of VMs.
@@ -44,16 +45,16 @@ Configure the parameters at the top of the `client.py` script:
     - `VM_POOL`: A list of dictionaries defining your available VMs (Name, IP, Port, MAC Address).
 
 ## **2. Guest VM Setup (Windows)**
-### **1. Proxmox Configuration (Hypervisor)**
+#### **2.1. Proxmox Configuration (Hypervisor)**
 * **Import Configuration:** The Virtual Machines on Proxmox **must** be configured using the specific `.conf` files provided in this repository.
 * **Hardware Masking:** These configuration files contain essential hardware settings (e.g., vmgenid, CPU masking, hidden virtualization flags) required for the correct execution of the analysis environment. Do not create the VMs manually; you must import these configurations.
 
-### **2. Internal VM Setup**
+#### **2.2. Internal VM Setup**
 * **Create Directory:** Inside the Windows VM, create the directory **`C:\Mantis`**.
 * **Copy Files:** Download **all** files from the repository folder `Guest_VM` and place them directly inside `C:\Mantis`.
 * **Task Scheduler:** Import the provided XML tasks into the Windows Task Scheduler.
     * **Important:** You **must** use the exact path `C:\Mantis`. The XML task files are pre-configured to point to scripts located in this specific directory. If you use a different path, the automated tasks will fail to start.
-### **3. Global Parameters (Script Header)**
+#### **2.3. Global Parameters (Script Header)**
 The server script, `server.py`, must be executed with administrator privileges on each Windows VM. This script is a Python Flask application that starts a web server, offering APIs for remote management of malware testing operations:
 Before running the server, update the following constants in the script to match your environment:
 - `LAUNCHER_EXE`: Path to the Launcher executable.
@@ -64,14 +65,14 @@ Before running the server, update the following constants in the script to match
 
 On the Gateway (Linux) machine, execute the Python script (e.g., `python3 client.py`).
 
-### Execution Modes
+#### 3.1. Execution Modes
 The script provides three main execution modes via the console menu:
 
 * **Comparative (Pool):** Runs the campaign using the defined `VM_POOL`.
 * **Distributed (Pool):** Runs the campaign with distributed logic (resuming previous sessions, handling global retries).
 * **Manual Test:** Runs a single test on the first available VM to verify the infrastructure.
 
-### Automated Workflow
+#### 3.2. Automated Workflow
 The following workflow is implemented automatically for every malware sample processed:
 
 1. **Revert VM:** The system reverts the target Virtual Machine to its clean snapshot via the Proxmox API.
@@ -87,7 +88,21 @@ The following workflow is implemented automatically for every malware sample pro
 
 **Important:** The PCAP parsing process is **decoupled** from the main analysis campaign. Instead of parsing traffic synchronously (which would slow down the workflow), a dedicated background monitor script is used.
 
-### Setup & Usage
+### Configuration
+Before running configure the following variables at the top of the file to match your environment:
+
+```python
+# Set this to your actual analysis output directory
+BASE_DIR = "" 
+
+# Ensure this points to the correct location of the parser script
+PARSER_SCRIPT = "pcap_parser_v2.py"
+
+# File used to track processed samples (ensure the path exists)
+HISTORY_FILE = "processed_history.txt"
+```
+
+#### Setup & Usage
 This script watches the output directory for completed analyses (indicated by the presence of `logs.txt` and `meta.json`) and processes them automatically.
 
 **Run this command in a separate terminal window (or screen session) on the Gateway:**
@@ -97,7 +112,7 @@ This script watches the output directory for completed analyses (indicated by th
 # Example (Running with 8 parallel workers):
 python3 pcap_monitor.py 8
 ```
-### How it Works
+#### How it Works
 1. **Continuous Monitoring:** The script scans the `BASE_DIR` every 15 seconds for new folders.
 2. **Deduplication:** It maintains a `processed_history.txt` file to ensure the same sample is never processed twice (Thread-safe).
 3. **Execution:** When a new sample is found, a worker thread launches the `pcap_parser_v2.py` script.
