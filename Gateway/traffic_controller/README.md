@@ -6,7 +6,7 @@ A comprehensive network traffic management solution designed for malware analysi
 
 ---
 
-## 🎯 Overview
+## Overview
 
 MANTIS Gateway v2.0 is a Python-based network traffic control system specifically designed for malware analysis sandbox environments. It provides granular control over network bandwidth, implements robust DDoS protection mechanisms, manages dynamic IP/CIDR blacklisting with hot-reload capabilities, and offers real-time traffic monitoring while ensuring complete system restoration upon shutdown.
 
@@ -19,22 +19,22 @@ The tool is built for cybersecurity researchers and malware analysts who need to
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 🔐 Traffic Control
+### Traffic Control
 - **Hierarchical Token Bucket (HTB)** bandwidth management
 - **Per-interface bandwidth limits** with configurable thresholds
 - **Port blocking** for specific protocols
 - **Traffic shaping** with ingress/egress control
 
-### 🛡️ DDoS Protection
+### DDoS Protection
 - **SYN flood protection** with rate limiting
 - **UDP flood mitigation**
 - **ICMP rate limiting**
 - **Connection limits** per IP address
 - **SSH-specific connection throttling**
 
-### 🚫 Dynamic IP Blacklisting
+### Dynamic IP Blacklisting
 - **File-based blacklist configuration** (`/etc/mantis/blacklist.txt`)
 - **IP/CIDR format support** (single IPs and CIDR ranges)
 - **Hot-reload capability** - new entries detected every 30 seconds
@@ -42,20 +42,20 @@ The tool is built for cybersecurity researchers and malware analysts who need to
 - **IP validation** with comprehensive format checking
 - **Persistent blacklist enforcement** across service restarts
 
-### 📊 Monitoring
+### Monitoring
 - **Real-time traffic statistics** (packets, bytes transferred)
 - **Connection tracking** (TCP established, listening sockets)
 - **Interface monitoring** with live updates
 - **Uptime tracking**
 - **Periodic status reports**
 
-### 💾 System Safety
+### System Safety
 - **Automatic backup** of iptables rules
 - **Automatic backup** of Traffic Control configurations
 - **Complete restoration** on exit (graceful or forced)
 - **Signal handling** for clean shutdown (SIGINT, SIGTERM)
 
-### 🎨 User Interface
+### User Interface
 - **Interactive setup wizard** for easy configuration
 - **Network interface auto-detection**
 - **Color-coded terminal output** for better readability
@@ -64,7 +64,7 @@ The tool is built for cybersecurity researchers and malware analysts who need to
 
 ---
 
-## 💻 System Requirements
+## System Requirements
 
 ### Operating System
 - **Linux** (Ubuntu, Debian, CentOS, or similar)
@@ -85,7 +85,7 @@ All required modules are part of Python standard library:
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ### 1. Install System Dependencies
 
@@ -117,7 +117,7 @@ sudo chmod 644 /etc/mantis/blacklist.txt
 
 ---
 
-## 📖 Usage
+## Usage
 
 ### Interactive Mode (Recommended for First-Time Users)
 
@@ -204,7 +204,7 @@ cat /etc/mantis/blacklist.txt
 
 ---
 
-## 📋 Blacklist File Format
+## Blacklist File Format
 
 File: `/etc/mantis/blacklist.txt`
 
@@ -231,7 +231,7 @@ File: `/etc/mantis/blacklist.txt`
 
 ---
 
-## 🔍 Monitoring and Verification
+## Monitoring and Verification
 
 ### Check Blacklist Status
 
@@ -268,7 +268,7 @@ sudo iptables -L FORWARD -v -n | grep DROP
 
 ---
 
-## 🛑 Stopping MANTIS Gateway
+## Stopping MANTIS Gateway
 
 Press `Ctrl+C` to trigger graceful shutdown. The system will:
 1. Stop traffic monitoring
@@ -281,7 +281,7 @@ Press `Ctrl+C` to trigger graceful shutdown. The system will:
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### Blacklist rules not applying
 
@@ -327,7 +327,7 @@ tc class show
 
 ---
 
-## 📊 System Architecture
+## System Architecture
 
 ### Components
 
@@ -361,7 +361,7 @@ tc class show
 
 ---
 
-## 📝 Logging
+## Logging
 
 MANTIS logs all operations to:
 - **Console**: Real-time colored output
@@ -375,7 +375,7 @@ MANTIS_LOG_LEVEL=DEBUG sudo python3 mantis_gateway_v2.py
 
 ---
 
-## 🔒 Security Considerations
+## Security Considerations
 
 1. **Root Access**: MANTIS requires root to modify network configurations
 2. **Blacklist Validation**: All entries are validated before application
@@ -385,7 +385,7 @@ MANTIS_LOG_LEVEL=DEBUG sudo python3 mantis_gateway_v2.py
 
 ---
 
-## 📚 References
+## References
 
 - HTB (Hierarchical Token Bucket): https://www.lartc.org/howto/lartc.qdisc.html
 - iptables Documentation: https://linux.die.net/man/8/iptables
