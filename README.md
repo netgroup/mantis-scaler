@@ -37,12 +37,13 @@ Designed to be deployed on the Windows Virtual Machines (VMs).
 ```
 1.2. **Global Parameters (Script Header)**
 Configure the parameters at the top of the `client.py` script:
-    - `MAX_RETRIES`: The maximum number of consecutive attempts a single Virtual Machine will make to process a specific malware sample (or revert its snapshot) before declaring a local failure.
-    - `MAX_GLOBAL_RETRIES`: The maximum total number of attempts allowed for a specific malware sample across the entire pool of VMs.
-    - `SNAPSHOT_SYNC_TIME`: Timeout (seconds) to wait for Proxmox to complete a snapshot revert.
-    - `GUEST_BOOT_MAX_TIME`: Timeout (seconds) to wait for the Windows Agent to come online after a revert.
-    - `MALWARE_EXECUTION_TIME`: Duration (seconds) to run the malware.
-    - `VM_POOL`: A list of dictionaries defining your available VMs (Name, IP, Port, MAC Address).
+
+    - MAX_RETRIES: The maximum number of consecutive attempts a single Virtual Machine will make to process a specific malware sample (or revert its snapshot) before declaring a local failure.
+    - MAX_GLOBAL_RETRIES: The maximum total number of attempts allowed for a specific malware sample across the entire pool of VMs.
+    - SNAPSHOT_SYNC_TIME: Timeout (seconds) to wait for Proxmox to complete a snapshot revert.
+    - GUEST_BOOT_MAX_TIME: Timeout (seconds) to wait for the Windows Agent to come online after a revert.
+    - MALWARE_EXECUTION_TIME: Duration (seconds) to run the malware.
+    - VM_POOL: A list of dictionaries defining your available VMs (Name, IP, Port, MAC Address).
 
 ## **2. Guest VM Setup (Windows)**
 #### **2.1. Proxmox Configuration (Hypervisor)**
