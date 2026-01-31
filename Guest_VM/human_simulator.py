@@ -76,8 +76,8 @@ def interact_with_window(hwnd):
         pyautogui.click(cx, cy)
 
         btn_x = x + int(w * 0.85)
-        pyautogui.click(btn_x, y + int(h * 0.90)) # Angolo basso
-        pyautogui.click(btn_x, y + int(h * 0.80)) # Un po' più in alto
+        pyautogui.click(btn_x, y + int(h * 0.90))
+        pyautogui.click(btn_x, y + int(h * 0.80))
 
         pyautogui.click(cx, y + int(h * 0.85))
 

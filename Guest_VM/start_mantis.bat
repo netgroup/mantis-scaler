@@ -4,7 +4,7 @@ color 0A
 :LOOP
 cls
 echo Watchdog online. Start server...
-cd C:\Scripts\
+cd C:\Mantis\
 python server.py
 echo.
 echo server crash. Restarting in 3 seconds...

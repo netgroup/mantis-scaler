@@ -8,7 +8,7 @@ import sys
 
 app = Flask(__name__)
 
-BASE_DIR = r"C:\malwareTraces"
+BASE_DIR = r"C:\Mantis\Workspace"
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 
 LOCK_FILE = os.path.join(BASE_DIR, "analysis.lock")
@@ -17,8 +17,8 @@ PID_FILE = os.path.join(BASE_DIR, "pid.txt")
 CRASH_ZIP = os.path.join(BASE_DIR, "crash_logs.zip")
 LOGS_ZIP = os.path.join(BASE_DIR, "logs.zip")
 
-LAUNCHER_EXE = r"C:\Users\bruno\Desktop\Mantis\x64\Release\Launcher.exe"
-TESTINGCLIENT_EXE = r"C:\Users\bruno\Desktop\Mantis\x64\Release\TestingClient.exe"
+LAUNCHER_EXE = r"YOUR_LAUNCHER_PATH_HERE.exe"
+TESTINGCLIENT_EXE = r"YOUR_TESTING_CLIENT_PATH_HERE.exe"
 
 def init_server():
     if not os.path.exists(UPLOAD_FOLDER):

@@ -9,44 +9,34 @@ The code is organized into two main directories, reflecting the architecture of 
 ### **1. Gateway (Linux - Master)**
 Designed to run on the Linux machine acting as the "Master" or Gateway.
 
-* **`client/client.py`**: Contains the main orchestration logic to manage experiments and communication with the guests.
+* **`client/`**: Contains the main orchestration logic.
 * **`traffic_controller/`**: Network Traffic Controller for Sandbox Environments 
-* **`utility_tool/`**: A collection of auxiliary scripts and helper tools for maintenance and specific tasks.
 
 ### **2. Guest_VM (Windows - Victim)**
 Designed to be deployed on the Windows Virtual Machines (VMs).
 
 * **`server.py`**: The agent software that listens for commands from the Gateway.
-* **`installation/`**: Contains all configuration files and scripts required to set up the Windows environment and install dependencies directly.
+* **`conf/`**: Contains all configuration files.
 
-## Environment Setup Instructions
+## **1. Gateway:** Environment Setup Instructions
 
-1. All network traffic from the Windows VMs must pass through the Linux machine, which will be configured as the default gateway.
-2. To ensure proper functionality, Windows Defender must be disabled on the Windows VMs.
-3. Proxmox has been used as the virtualization platform.
-4. All the binaries required by the server are already compiled on the Windows VM (Launcher, Driver).
+## **2. Guest_VM:**
+### **Installation & Setup**
 
+#### **1. Proxmox Configuration (Hypervisor)**
+* The Virtual Machines on Proxmox **must** be configured using the specific `.conf` files provided in this repository.
+* These configuration files contain essential hardware settings (e.g., hardware masking) required for the correct execution of the analysis environment. **Do not create the VMs manually without importing these configurations.**
 
-## Server Component
-
-The server script, `server.py`, must be executed with administrator privileges on each Windows VM. This script is a Python Flask application that starts a web server, offering APIs for remote management of malware testing operations.
-
-### Configuration
+#### **2. Guest VM Setup (Windows)**
+* **Create Directory:** Inside the Windows VM, create the directory **`C:\Mantis`**.
+* **Copy Files:** Download **all** files from the repository folder `Guest_VM` and place them directly inside `C:\Mantis`.
+* **Task Scheduler:** Import the provided XML tasks into the Windows Task Scheduler.
+* **Important:** You **must** use the exact path `C:\Mantis`. The XML task files are pre-configured to point to scripts located in this specific directory. If you use a different path, the automated tasks will fail to start.
+* The server script, `server.py`, must be executed with administrator privileges on each Windows VM. This script is a Python Flask application that starts a web server, offering APIs for remote management of malware testing operations:
 Before running the server, update the following constants in the script to match your environment:
-
-- `BASE_DIR`: The directory used by the server for all operations (Default: `C:\malwareTraces`).
 - `LAUNCHER_EXE`: Path to the Launcher executable.
 - `TESTINGCLIENT_EXE`: Path to the driver executable.
-
-**Setup:**
-1. Download server.py from this repository .
-2. **Important:** Manually create the `uploads` folder inside the base directory (e.g., `C:\malwareTraces\uploads`) to ensure the server can save received files correctly.
-3. 
-
-After installing the required dependencies, start the server by running the following command in PowerShell:
-```powershell
-python3.exe .\server.py
-```
+* **Important:** Manually create the `uploads` folder inside the base directory (e.g., `C:\Mantis\Workspace\uploads`) to ensure the server can save received files correctly. 
 
 ## Client Component
 
