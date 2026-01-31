@@ -11,7 +11,7 @@ Designed to run on the Linux machine acting as the "Master" or Gateway.
 
 * **`client/`**: Contains the main orchestration logic.
 * **`traffic_controller/`**: Network Traffic Controller for Sandbox Environments 
-  > 📘 **Documentation:** Please refer to the [Traffic Network Guide](Gateway/traffic_controller/README.md) for detailed setup instructions.
+> 📘 **Documentation:** Please refer to the [Traffic Network Guide](Gateway/traffic_controller/README.md) for detailed setup instructions.
 
 ### **2. Guest_VM (Windows - Victim)**
 Designed to be deployed on the Windows Virtual Machines (VMs).
