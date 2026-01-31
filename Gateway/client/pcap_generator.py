@@ -6,9 +6,10 @@ import time
 import threading
 from scapy.all import PcapReader
 
-BASE_DIR = "/mnt/data/Distributed/5min_v4/Distributed"
-PARSER_SCRIPT = "../pcap_parser_v2.py"
-HISTORY_FILE = "/mnt/data/Distributed/5min_v4/processed_history.txt"
+BASE_DIR = "/mnt/data/{type_of_analysis}"
+#BASE_DIR = "/mnt/data/Distributed/5min_v4/Distributed"
+PARSER_SCRIPT = "pcap_parser_v2.py"
+HISTORY_FILE = "/mnt/data/{type_of_analysis}/processed_history.txt"
 CHECK_INTERVAL = 15
 
 # --- THREAD SAFETY ---
@@ -105,7 +106,7 @@ def start_monitor(max_workers=4):
                         to_process.append(f)
 
             if to_process:
-                print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] Nuovi file con traffico: {len(to_process)}")
+                print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] New file with traffic: {len(to_process)}")
                 threads = []
                 chunk_size = max(1, len(to_process) // max_workers)
 

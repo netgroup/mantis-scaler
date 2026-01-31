@@ -11,6 +11,7 @@ Designed to run on the Linux machine acting as the "Master" or Gateway.
 
 * **`client/`**: Contains the main orchestration logic.
 * **`traffic_controller/`**: Network Traffic Controller for Sandbox Environments 
+    > 📘 **Documentation:** Please refer to the [Traffic Network Guide](Gateway/traffic_controller/README.md) for detailed setup instructions.
 
 ### **2. Guest_VM (Windows - Victim)**
 Designed to be deployed on the Windows Virtual Machines (VMs).
@@ -19,65 +20,88 @@ Designed to be deployed on the Windows Virtual Machines (VMs).
 * **`conf/`**: Contains all configuration files.
 
 ## **1. Gateway:** Environment Setup Instructions
-
-## **2. Guest_VM:**
 ### **Installation & Setup**
+* **Copy Files:** Download **all** files from the repository folder `gateway` to your Linux machine.
+* **Install Dependencies:** 
+```bash
+    pip install -r requirements.txt
+```
+### **Configuration**
+1. Create a `.env` file in the root directory of the script. These credentials are required to access the Proxmox API for reverting VMs to their clean snapshots after every analysis.
+```python
+    USERNAME="foo@pam"
+    PROXMOX_HOST = "192.168.97.2"
+    TOKEN_NAME = "your_token_name"
+    TOKEN_VALUE = "your_token_secret"
+```
+2. **Global Parameters (Script Header)**
+Configure the parameters at the top of the `client.py` script:
+    - `MAX_RETRIES`: The maximum number of consecutive attempts a single Virtual Machine will make to process a specific malware sample (or revert its snapshot) before declaring a local failure.
+    - `MAX_GLOBAL_RETRIES`: The maximum total number of attempts allowed for a specific malware sample across the entire pool of VMs.
+    - `SNAPSHOT_SYNC_TIME`: Timeout (seconds) to wait for Proxmox to complete a snapshot revert.
+    - `GUEST_BOOT_MAX_TIME`: Timeout (seconds) to wait for the Windows Agent to come online after a revert.
+    - `MALWARE_EXECUTION_TIME`: Duration (seconds) to run the malware.
+    - `VM_POOL`: A list of dictionaries defining your available VMs (Name, IP, Port, MAC Address).
 
-#### **1. Proxmox Configuration (Hypervisor)**
-* The Virtual Machines on Proxmox **must** be configured using the specific `.conf` files provided in this repository.
-* These configuration files contain essential hardware settings (e.g., hardware masking) required for the correct execution of the analysis environment. **Do not create the VMs manually without importing these configurations.**
+## **2. Guest VM Setup (Windows)**
+### **1. Proxmox Configuration (Hypervisor)**
+* **Import Configuration:** The Virtual Machines on Proxmox **must** be configured using the specific `.conf` files provided in this repository.
+* **Hardware Masking:** These configuration files contain essential hardware settings (e.g., vmgenid, CPU masking, hidden virtualization flags) required for the correct execution of the analysis environment. Do not create the VMs manually; you must import these configurations.
 
-#### **2. Guest VM Setup (Windows)**
+### **2. Internal VM Setup**
 * **Create Directory:** Inside the Windows VM, create the directory **`C:\Mantis`**.
 * **Copy Files:** Download **all** files from the repository folder `Guest_VM` and place them directly inside `C:\Mantis`.
 * **Task Scheduler:** Import the provided XML tasks into the Windows Task Scheduler.
-* **Important:** You **must** use the exact path `C:\Mantis`. The XML task files are pre-configured to point to scripts located in this specific directory. If you use a different path, the automated tasks will fail to start.
-* The server script, `server.py`, must be executed with administrator privileges on each Windows VM. This script is a Python Flask application that starts a web server, offering APIs for remote management of malware testing operations:
+    * **Important:** You **must** use the exact path `C:\Mantis`. The XML task files are pre-configured to point to scripts located in this specific directory. If you use a different path, the automated tasks will fail to start.
+### **3. Global Parameters (Script Header)**
+The server script, `server.py`, must be executed with administrator privileges on each Windows VM. This script is a Python Flask application that starts a web server, offering APIs for remote management of malware testing operations:
 Before running the server, update the following constants in the script to match your environment:
 - `LAUNCHER_EXE`: Path to the Launcher executable.
 - `TESTINGCLIENT_EXE`: Path to the driver executable.
 * **Important:** Manually create the `uploads` folder inside the base directory (e.g., `C:\Mantis\Workspace\uploads`) to ensure the server can save received files correctly. 
 
-## Client Component
+## 3. Execution & Workflow
 
-On the master machine (Linux), execute the Python script `client.py`. 
+On the Gateway (Linux) machine, execute the Python script (e.g., `python3 client.py`).
 
-### Configuration
+### Execution Modes
+The script provides three main execution modes via the console menu:
 
-1. Create a `.env` file containing the credentials required to access Proxmox, which will be used to revert the virtual machine to its snapshot after each malware execution:
-```python
-    USERNAME="foo"
-    PROXMOX_HOST = "192.168.97.2"
-    TOKEN_NAME = "token_name"
-    TOKEN_VALUE = "token"
-    VM_NAME = "Windows11-test"
+* **Comparative (Pool):** Runs the campaign using the defined `VM_POOL`.
+* **Distributed (Pool):** Runs the campaign with distributed logic (resuming previous sessions, handling global retries).
+* **Manual Test:** Runs a single test on the first available VM to verify the infrastructure.
+
+### Automated Workflow
+The following workflow is implemented automatically for every malware sample processed:
+
+1. **Revert VM:** The system reverts the target Virtual Machine to its clean snapshot via the Proxmox API.
+2. **Initialize Client:** A `Client` object is instantiated, and the system waits for the VM Agent to become responsive.
+3. **Upload Payload:** The malware executable is uploaded to the VM via the `upload_program` endpoint.
+4. **Start Sniffer:** The Gateway starts `tcpdump` to capture network traffic from the specific VM's MAC address.
+5. **Execute Malware:** The Agent is instructed to run the malware. The system waits for the defined `MALWARE_EXECUTION_TIME`.
+6. **Stop & Collect:** The execution is stopped. Logs (Process, File, Registry) are generated and downloaded from the VM.
+7. **Stop Sniffer:** The network capture is stopped and saved.
+8. **Metadata Generation:** A `meta.json` file is created containing IP/MAC details for context.
+
+## 4. PCAP Parsing (Automated Monitor)
+
+**Important:** The PCAP parsing process is **decoupled** from the main analysis campaign. Instead of parsing traffic synchronously (which would slow down the workflow), a dedicated background monitor script is used.
+
+### Setup & Usage
+This script watches the output directory for completed analyses (indicated by the presence of `logs.txt` and `meta.json`) and processes them automatically.
+
+**Run this command in a separate terminal window (or screen session) on the Gateway:**
+
+```bash
+# Syntax: python3 <monitor_script_name.py> [max_workers]
+# Example (Running with 8 parallel workers):
+python3 pcap_monitor.py 8
 ```
-2. Configure the parameters at the top of the `client.py` script:
-    - Name of the virtual machine.
-    - IP and MAC addresses used in the network configuration.
-    - Timing parameters for setup and malware execution.
-
-### Execution
-
-The script provides two main execution modes:
-- `main`: For step-by-step execution.
-- `run_campaign`: For batch processing, accepting a directory containing malware executables to process.
-
-### Workflow
-This workflow is implement inside main and run_campaign for all the malware.
-
-1. Revert the virtual machine to its snapshot using `revert_to_current_snapshot`.
-2. Create a client object `Client` specifying the trace name.
-3. Upload a malware executable using the client `upload_program` method.
-4. Start network capture using the client `start_capture` method.
-5. Wait for the malware execution duration.
-6. Stop the driver and generate logs using the client `stop_program` method
-7. Retrieve logs using the client `get_results` method
-8. Stop the network capture using the client `stop_capture` method.
-9. Write metadata using the client `write_meta` method
-10. Cross-reference logs with network captures using the `parse_pcap` function.
-
-
+### How it Works
+1. **Continuous Monitoring:** The script scans the `BASE_DIR` every 15 seconds for new folders.
+2. **Deduplication:** It maintains a `processed_history.txt` file to ensure the same sample is never processed twice (Thread-safe).
+3. **Execution:** When a new sample is found, a worker thread launches the `pcap_parser_v2.py` script.
+4. **Validation:** The system generates a temporary clean PCAP and compares packet counts to verify the parsing was successful before replacing the final `clean.pcap`.
 
 ## API Endpoints
 
@@ -128,4 +152,10 @@ curl -XGET 'http://pyserver.ip/get-logs' > result.zip
 ```
 
 
+- `/ping` - GET
 
+Check server status/health. Returns "pong" if the server is running.
+
+```bash
+curl -X GET http://pyserver.ip/ping
+```

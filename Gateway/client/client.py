@@ -49,12 +49,12 @@ load_dotenv()
 
 
 MAX_RETRIES = 1
-MAX_GLOBAL_RETRIES = 1
+MAX_GLOBAL_RETRIES = 5
 SNAPSHOT_SYNC_TIME = 600
 GUEST_BOOT_MAX_TIME = 600
 MALWARE_EXECUTION_TIME = 60*5
 REBOOT_WAIT_TIME = 600
-LOGS_BASE_DIR = "/mnt/data/Distributed/5min_v4"
+LOGS_BASE_DIR = "/mnt/data/"
 
 INTERFACE = "haznet"
 ROUTER_IP = "10.55.73.254"
@@ -686,6 +686,16 @@ def run_campaign(mode, src):
                             attempt_tracker[f][vm['name']] = old_val + 1
                             my_new_attempts = attempt_tracker[f][vm['name']]
 
+                            total_attempts_globally = sum(attempt_tracker[f].values())
+                            final_hope = False
+
+                            if total_attempts_globally < MAX_GLOBAL_RETRIES:
+                                for v in VM_POOL:
+                                    local_attempts = attempt_tracker[f].get(v['name'], 0)
+                                    if local_attempts < MAX_RETRIES:
+                                        final_hope = True
+                                        break
+
                             final_hope = False
                             for v in VM_POOL:
                                 if attempt_tracker[f].get(v['name'], 0) < MAX_RETRIES and attempt_tracker[f].get(v['name'], 0) < MAX_GLOBAL_RETRIES:
@@ -801,7 +811,7 @@ if __name__ == '__main__':
     console.print("[bold cyan]3. Manual Test [/bold cyan]")
     ans = input("Scegli: ")
 
-    src = "/mnt/data/trace/Bazaar.2025.08/eseguibili"
+    src = "/mnt/data/trace/Bazaar.2025.08/exe_files"
 
     if ans=="1": run_campaign(1, src)
     elif ans=="2": run_campaign(2, src)
