@@ -1,7 +1,7 @@
 # MANTIS Scaler
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
-[![Part of: MANTIS](https://img.shields.io/badge/part_of-MANTIS-8250df)](https://github.com/netgroup/mantis-framework)
+[![Part of MANTIS](assets/part-of-mantis.svg)](https://github.com/netgroup/mantis-framework)
 [![Hypervisor: Proxmox VE](https://img.shields.io/badge/hypervisor-Proxmox_VE-e57000)](#requirements)
 [![Guests: Windows 11](https://img.shields.io/badge/guests-Windows_11-0078d4)](#2-prepare-the-windows-vms)
 
