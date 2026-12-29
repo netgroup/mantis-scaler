@@ -408,12 +408,13 @@ def analyze_sample(vm, malware_path, output_dir, needs_revert, attemp = 0):
 
             for attempt in range(1, MAX_RETRIES + 1):
                 try:
-                    revert_to_current_snapshot(
+                    if revert_to_current_snapshot(
                         os.getenv("PROXMOX_HOST"), os.getenv("USERNAME"),
                         os.getenv("TOKEN_VALUE"), os.getenv("TOKEN_NAME"),
                         vm['proxmox_name'], SNAPSHOT_SYNC_TIME, GUEST_BOOT_MAX_TIME, True,
                         vm['ip'], vm['port']
-                    )
+                    ) != 0:
+                        raise RuntimeError("snapshot revert failed")
                     break
 
                 except Exception as e:

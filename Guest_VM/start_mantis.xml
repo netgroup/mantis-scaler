@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-16"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Date>2025-10-30T17:21:44.4198714</Date>
@@ -43,3 +43,4 @@
       <Command>C:\Mantis\start_mantis.bat</Command>
     </Exec>
   </Actions>
+</Task>

@@ -22,7 +22,7 @@ The tool is built for cybersecurity researchers and malware analysts who need to
 ## Key Features
 
 ### Traffic Control
-- **Hierarchical Token Bucket (HTB)** bandwidth management
+- **Token Bucket Filter (TBF)** bandwidth management
 - **Per-interface bandwidth limits** with configurable thresholds
 - **Port blocking** for specific protocols
 - **Traffic shaping** with ingress/egress control
@@ -335,7 +335,7 @@ tc class show
 - **SystemBackup**: Backup and restore of firewall/traffic control configs
 - **NetworkDetector**: Auto-detection of network interfaces
 - **BlacklistManager**: Dynamic IP/CIDR blacklist with hot-reload
-- **TrafficController**: HTB bandwidth management and iptables rules
+- **TrafficController**: TBF bandwidth management and iptables rules
 - **TrafficMonitor**: Real-time traffic statistics collection
 - **MANTISGateway**: Main orchestrator and lifecycle manager
 
@@ -353,7 +353,7 @@ tc class show
 │ ├─ Connection limits                               │
 │ └─ Port blocking                                    │
 │ ↓                                                   │
-│ tc egress qdisc (HTB bandwidth control)            │
+│ tc egress qdisc (TBF bandwidth control)            │
 │ ↓                                                   │
 │ Outgoing Traffic (haznet interface)                │
 └─────────────────────────────────────────────────────┘
@@ -363,15 +363,7 @@ tc class show
 
 ## Logging
 
-MANTIS logs all operations to:
-- **Console**: Real-time colored output
-- **File**: `/var/log/mantis_gateway.log` (when run as daemon)
-
-Enable verbose logging for debugging:
-```bash
-# Modify log level in code or via environment variable
-MANTIS_LOG_LEVEL=DEBUG sudo python3 mantis_gateway_v2.py
-```
+MANTIS Gateway prints warnings and errors to the console.
 
 ---
 
@@ -387,6 +379,6 @@ MANTIS_LOG_LEVEL=DEBUG sudo python3 mantis_gateway_v2.py
 
 ## References
 
-- HTB (Hierarchical Token Bucket): https://www.lartc.org/howto/lartc.qdisc.html
+- TBF (Token Bucket Filter): https://man7.org/linux/man-pages/man8/tc-tbf.8.html
 - iptables Documentation: https://linux.die.net/man/8/iptables
 - Linux Traffic Control: https://linux.die.net/man/8/tc

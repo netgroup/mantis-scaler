@@ -92,7 +92,7 @@ def revert_to_snap(proxmox, node, vmid, snapshot, current, vm_ip, vm_port,
             break
     if not command_sent:
         log.error(f"Timeout: Snapshot rollback did not complete in {snapshot_sync_max_time}s.")
-        return
+        return False
     vm_is_running_state = False
     service_is_ready = False
     service_url = f"http://{vm_ip}:{vm_port}/"
@@ -117,10 +117,11 @@ def revert_to_snap(proxmox, node, vmid, snapshot, current, vm_ip, vm_port,
                     log.debug(f"Service at {service_url} not ready ({type(e).__name__}). Retrying...")
     if not service_is_ready:
         log.error(f"Timeout: HTTP service at {service_url} did not respond after {guest_boot_max_time}s.")
-        return
+        return False
     if not current:
         set_current_marker(proxmox, node, vmid, snapshot['name'])
     log.info("Done. VM and HTTP service are ready for operations.")
+    return True
 
 def get_current_snapshot(proxmox, node, vmid):
     snapshots = proxmox.nodes(node).qemu(vmid).snapshot.get()
@@ -171,7 +172,8 @@ def revert_to_current_snapshot(host, user, password, token_name, vm_name, snapsh
         current_snap_obj = get_current_snap_obj(snapshots)
         if current_snap_obj:
             log.info("Current snapshot: %s" % current_snap_obj[0]['name'])
-            revert_to_snap(proxmox, node, vmid, current_snap_obj[0], True, vm_ip, vm_port, snapshot_sync_max_time, guest_boot_max_time)
+            if not revert_to_snap(proxmox, node, vmid, current_snap_obj[0], True, vm_ip, vm_port, snapshot_sync_max_time, guest_boot_max_time):
+                return -1
         else:
             log.error("No current snapshot found. Set marker or use --snapshot.")
             return -1

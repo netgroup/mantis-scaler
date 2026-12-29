@@ -1084,6 +1084,11 @@ class BlacklistManager:
     """Manage dynamic IP/CIDR blacklist from file with hot-reload."""
     
     def __init__(self, executor: SystemCommandExecutor, blacklist_file: str = "/etc/mantis/blacklist.txt"):
+        self.executor = executor
+        self.blacklist_file = blacklist_file
+        self.current_blacklist = set()
+        self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
+        self.running = False
         directory = os.path.dirname(self.blacklist_file)
         if directory:
             try:
@@ -1097,11 +1102,6 @@ class BlacklistManager:
                 self.logger.info(f"Created empty blacklist file: {self.blacklist_file}")
             except OSError as e:
                 self.logger.error(f"Failed to create file {self.blacklist_file}: {e}")        
-        self.executor = executor
-        self.blacklist_file = blacklist_file
-        self.current_blacklist = set()
-        self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
-        self.running = False
     
     def load_blacklist_from_file(self) -> set:
         """Load IP/CIDR entries from blacklist file."""

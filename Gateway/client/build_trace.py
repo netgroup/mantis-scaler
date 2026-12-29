@@ -3,7 +3,7 @@
 YAML Generator - 
 Generates YAML dataset including ONLY traces that fully meet the strict criteria:
 - logs.txt (non-empty)
-- logs_pid.txt (exists)
+- pid.txt (exists; logs_pid.txt is also accepted)
 - clean.pcap (exists, valid)
 - {folder_name}.pcap (original exists)
 - meta.json (exists)
@@ -77,13 +77,15 @@ def validate_folder_strict(folder_path, folder_name):
     Validate that folder contains ALL required files for the strict dataset.
     """
     logs_p = os.path.join(folder_path, "logs.txt")
-    logs_pid_p = os.path.join(folder_path, "logs_pid.txt")
+    pid_p = os.path.join(folder_path, "pid.txt")
+    if not os.path.exists(pid_p):
+        pid_p = os.path.join(folder_path, "logs_pid.txt")
     meta_p = os.path.join(folder_path, "meta.json")
     pcap_clean = os.path.join(folder_path, "clean.pcap")
     pcap_orig = os.path.join(folder_path, f"{folder_name}.pcap")
     malware_src = os.path.join(MALWARE_SRC_DIR, f"{folder_name}.exe")
 
-    required_files = [logs_p, logs_pid_p, meta_p, pcap_clean, pcap_orig]
+    required_files = [logs_p, pid_p, meta_p, pcap_clean, pcap_orig]
     if not all(os.path.exists(f) for f in required_files):
         return False
 
@@ -111,7 +113,7 @@ def load_meta(folder_path):
         with open(meta_p, 'r') as f: return json.load(f)
     except: return None
 
-def build_entry(folder_name, meta, pcap_path, sha256_pcap, stats, vt_info, description):
+def build_entry(folder_name, meta, pcap_path, sha256_pcap, sha256_malware, stats, vt_info, description):
     packets, total_bytes, first_ts, last_ts = stats
     rel_uri = os.path.join(folder_name, "clean.pcap")
 
@@ -124,7 +126,8 @@ def build_entry(folder_name, meta, pcap_path, sha256_pcap, stats, vt_info, descr
         "bytes": total_bytes,
         "trace_generation_time": os.path.getmtime(pcap_path),
         "packets": packets,
-        "sha256": sha256_pcap,
+        "trace_sha256": sha256_pcap,
+        "binary_sha256": sha256_malware,
         "binary_date": int(first_ts) if first_ts else 0,
         "trace_name": folder_name,
         "trace_uri": rel_uri.replace("\\", "/"),
@@ -145,7 +148,7 @@ def reorder_entry(entry):
         "binary_date", "bytes", "description",
         "gateway_ip_address", "gateway_mac_address",
         "infected_ip_address", "infected_mac_address",
-        "packets", "sha256", "trace_generation_time",
+        "packets", "trace_sha256", "binary_sha256", "trace_generation_time",
         "trace_name", "trace_uri",
         "vt_last_analysis_stats", "vt_popular_threat_category",
         "first_packet_ts", "last_packet_ts"
@@ -206,7 +209,7 @@ def process_distributed(base_dir, output_path, limit, title, description, versio
 
         vt_info = load_vt_cache(folder_path)
 
-        entry = build_entry(folder_name, meta, pcap_path, sha256_pcap, stats, vt_info, description)
+        entry = build_entry(folder_name, meta, pcap_path, sha256_pcap, sha256_malware, stats, vt_info, description)
         entry = reorder_entry(entry)
 
         descriptor["traces"].append(entry)

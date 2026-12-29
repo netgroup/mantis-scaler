@@ -523,4 +523,3 @@ if __name__ == "__main__":
         parse_slips(in_dir=trace_file, malware_list=logs_file)
     else:
         parse_pcap(logs_file, trace_file, out_file, dbg)
-bruno@gruno-gw:~/mantis-s

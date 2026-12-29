@@ -1,4 +1,5 @@
 from flask import Flask, request, send_file
+import requests
 import subprocess
 import os
 import zipfile
@@ -8,7 +9,7 @@ import sys
 
 app = Flask(__name__)
 
-BASE_DIR = r"C:\Mantis\Workspace"
+BASE_DIR = r"C:\malwareTraces"
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 
 LOCK_FILE = os.path.join(BASE_DIR, "analysis.lock")
